@@ -2,6 +2,7 @@
 // Every sound, drum and note is computed once into an AudioBuffer; playing is one source + one gain.
 // Game (volumes, pause) is only touched inside functions: the import is a circle.
 import { Game } from './core/game.js'
+import { looksRandom } from './core/sim.js' // never the fight's random numbers: devices without sound would drift apart
 
 // ---- synth ----
 // A layer: w wave, f -> to (Hz sweep), at (start s), d (length s), v volume, a attack s, k decay (0 = flat),
@@ -27,7 +28,7 @@ function layer(out, sr, s) {
     }
     ph += step
     if (ph >= 1) ph -= 1
-    let x = w === 'noise' ? Math.random() * 2 - 1
+    let x = w === 'noise' ? looksRandom() * 2 - 1
       : w === 'sine' ? Math.sin(6.2832 * ph)
       : w === 'saw' ? 2 * ph - 1
       : w === 'square' ? (ph < 0.5 ? 0.8 : -0.8)
@@ -97,6 +98,7 @@ const SOUNDS = {
   boss_roar: [1.4, 1, roar(1.35, 130, 1), 2.4],
   boss_hurt: [0.26, 0.8, [T('saw', 240, 120, 0.22, 0.8, { bp: 700, bpTo: 400, q: 2, dr: 3 }), thump(160, 50, 0.18, 0.9), N(0.1, 0.6, { bp: 1400 }), click()], 2],
   boss_die: [2.4, 1, [...roar(1.6, 150, 0.9), thump(110, 30, 0.9, 1, 1.35), N(1, 0.9, { at: 1.35, lp: 4000, lpTo: 120, k: 4 }), crackle(0.9, 0.5, 2800, 1.4), click(1, 1.35)], 2.4],
+  crit: [0.3, 0.8, [...metal(1700, 0.28, 0.5), thump(320, 60, 0.1, 1), click(1)]],
   tink: [0.14, 0.45, [ring(2600, 0.13, 0.6), ring(4100, 0.08, 0.3), click(0.5)]],
   win: [1.6, 0.8, [...arp('square', [60, 64, 67, 72], 0.11, 0.25, 0.35), ...[60, 64, 67, 72, 76].flatMap(m => [T('saw', hz(m), hz(m), 1.1, 0.22, { at: 0.46, k: 2.5, lp: 3500, vib: [6, 0.008] })]), thump(130, 50, 0.3, 0.8, 0.46), N(0.9, 0.2, { at: 0.46, hp: 5000 })]],
   lose: [1.5, 0.75, [...[[55, 0, 0.3], [54, 0.3, 0.3], [53, 0.6, 0.3], [52, 0.9, 0.58]].map(([m, at, d]) => T('saw', hz(m), hz(m) * 0.97, d, 0.6, { at, k: 1.5, lp: 1400, lpTo: 500, vib: [6, at > 0.8 ? 0.03 : 0.008] })), thump(100, 40, 0.3, 0.6, 0.9)]],
@@ -324,7 +326,7 @@ export function createEngine(ctx) {
       last[name] = when
       voices = voices.filter(v => v.end > when)
       if (voices.length >= 24) voices.shift().s.stop(when)
-      voices.push(source(name, sfx, when, pitch * (0.94 + Math.random() * 0.12), volume * 0.75))
+      voices.push(source(name, sfx, when, pitch * (0.94 + looksRandom() * 0.12), volume * 0.75))
       if (DUCKS[name]) {
         duck.gain.cancelScheduledValues(when)
         duck.gain.setTargetAtTime(DUCKS[name], when, 0.02)

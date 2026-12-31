@@ -35,7 +35,8 @@ export class Boss extends Base {
   shapes() {
     if (this.ball) return [{ x: this.x, y: this.y - 85, r: 88, mult: 0.6 }]
     const y = this.y + this.squat * 40
-    return [{ x: this.x, y: y - 70, x2: this.x, y2: y - 150, r: 82 }, { x: this.x + this.face * 26, y: y - 232, r: 58, mult: 1.4 }]
+    return [{ x: this.x, y: y - 70, x2: this.x, y2: y - 150, r: 82 }, { x: this.x + this.face * 26, y: y - 232, r: 58, mult: 1.6, part: 'head' },
+      ...this.hands.map((h, i) => ({ x: this.x + this.face * (i ? -88 : 104), y: y - (i ? 172 : 148), x2: this.x + this.face * h.x, y2: this.y + h.y - 14, r: 32, mult: 0.7, part: 'arm' }))]
   }
 
   enter() { this.x = 2400; this.y = FLOOR; this.ball = true }

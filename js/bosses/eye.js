@@ -29,7 +29,7 @@ export class Boss extends Base {
   aimPoint() { return P(this.x, this.y + this.bob) }
   shapes() {
     if (this.alphaK < 0.5) return []
-    return [{ x: this.x, y: this.y + this.bob, r: R, mult: this.lid > 0.6 ? 0 : this.dazed ? 1.35 : 1 }]
+    return [{ x: this.x, y: this.y + this.bob, r: R, mult: this.lid > 0.6 ? 0 : this.dazed ? 1.4 : 1, part: this.dazed ? 'weak' : 'body' }]
   }
 
   enter() { this.x = 960; this.y = 370 }

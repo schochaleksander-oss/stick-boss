@@ -67,7 +67,7 @@ export class Shot {
       this.x = ex
       this.y = ey
       const d = norm(this.vx, this.vy)
-      if (!this.explode) t.takeHit(this.dmg * h.mult, d.x * this.knock, d.y * this.knock, ex - d.x * 30, ey - d.y * 30)
+      if (!this.explode) Combat.hurt(h, this.dmg, d.x * this.knock, d.y * this.knock, ex - d.x * 30, ey - d.y * 30)
       this.onHit?.(t, this)
       Fx.burst(ex, ey, this.color, 6, { speed: 320, dir: Math.atan2(-d.y, -d.x), spread: 0.9, life: 0.3 })
       if (this.pierce-- > 0) continue

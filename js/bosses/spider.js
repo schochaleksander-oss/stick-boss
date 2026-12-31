@@ -33,8 +33,12 @@ export class Boss extends Base {
   shapes() {
     const a = this.abdomen()
     return [
-      { x: this.x, y: this.y, r: 56, mult: 1.3, contact: this.biting },
+      { x: this.x, y: this.y, r: 56, mult: 1.6, part: 'head', contact: this.biting },
       { x: a.x, y: a.y, r: 74, contact: this.biting },
+      ...[1, 5, 0, 4].flatMap(i => { // the near legs
+        const { hip, knee } = this.joints(i), l = this.legs[i]
+        return [{ x: hip.x, y: hip.y, x2: knee.x, y2: knee.y, r: 10, mult: 0.7, part: 'leg' }, { x: knee.x, y: knee.y, x2: l.x, y2: l.y, r: 10, mult: 0.7, part: 'leg' }]
+      }),
     ]
   }
   abdomen() {
@@ -347,7 +351,7 @@ export class Boss extends Base {
 
   // ---- looks ----
   get skin() { return mix(this.phase === 3 ? mix(this.color, '#e0306a', 0.45 + 0.25 * Math.sin(this.age * 9)) : this.color, '#ffffff', this.flash * 0.8) }
-  drawLeg(ctx, i, color) {
+  joints(i) {
     const l = this.legs[i], n = NORMAL[this.surf], s = l.side
     const hip = P(this.x + s * 26 + -this.face * 22, this.y + 4), d = dist(hip, l)
     // stretches when it has to reach far
@@ -357,7 +361,10 @@ export class Boss extends Base {
     const score = k => (k.x - hip.x) * up.x + (k.y - hip.y) * up.y
     const k1 = P(hip.x + Math.cos(a + bend) * l1, hip.y + Math.sin(a + bend) * l1)
     const k2 = P(hip.x + Math.cos(a - bend) * l1, hip.y + Math.sin(a - bend) * l1)
-    const knee = score(k1) > score(k2) ? k1 : k2
+    return { hip, knee: score(k1) > score(k2) ? k1 : k2 }
+  }
+  drawLeg(ctx, i, color) {
+    const l = this.legs[i], { hip, knee } = this.joints(i)
     const toe = norm(l.x - knee.x, l.y - knee.y), ankle = P(l.x - toe.x * 30, l.y - toe.y * 30)
     line(ctx, [hip.x, hip.y, knee.x, knee.y, ankle.x, ankle.y], EDGE, 25)
     line(ctx, [hip.x, hip.y, knee.x, knee.y, ankle.x, ankle.y], color, 16)

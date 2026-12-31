@@ -5,7 +5,7 @@ import { Devices, Input } from './input.js'
 import { Fx } from './fx.js'
 import { checksum, newSeed } from './sim.js'
 
-const VERSION = 1 // count up when the fight code changes: old and new pages must not meet
+const VERSION = 2 // count up when the fight code changes: old and new pages must not meet
 const STEP = 1 / 120, SUB = 3, PREFIX = 'stick-boss-game-', GONE = 128, PRESSES = 8 | 16 | 32 | 64
 
 let library

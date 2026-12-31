@@ -235,6 +235,7 @@ function settings(from) {
         <p><b>Touch</b> Left thumb moves, flick up jumps. Right stick aims and attacks, tap it to hit. Buttons: jump, shield, throw.</p>
         <p><b>Keys</b> A D move, W or Space jump, mouse aims, click attacks, right click or Shift is the shield, F throws, Esc pauses.</p>
         <p><b>Pad</b> Sticks move and aim, A jump, X or RT attack, B or LT shield, Y throw, Start pause.</p>
+        <p><b>Aim</b> Head and weak spots hurt most, body is normal, arms, legs and tails least. The same goes for you: a leg hit makes you limp.</p>
         <p>Jump again in the air for a flip. The shield is short, then has to load. Raise it just in time to send shots back.</p>
       </section>
     </div>`, {
@@ -307,7 +308,10 @@ function updateHud() {
     const f = u.f, w = u.was
     const hp = Math.ceil(f.hp), guard = Math.round(f.guard * 40) / 40, lives = Math.max(0, f.lives)
     const wpn = f.weapon ? `${Weapons.DATA[f.weapon].name} <b>${f.ammo}</b>` : 'FISTS'
-    if (w.hp !== hp) u.hp.style.transform = scale((w.hp = hp) / 100)
+    if (w.hp !== hp) {
+      u.hp.style.transform = scale((w.hp = hp) / 100)
+      u.p.classList.toggle('weak', hp <= 30 && !f.dead)
+    }
     if (w.guard !== guard) {
       u.guard.style.transform = scale(w.guard = guard)
       u.guard.classList.toggle('low', guard < 1 && !f.blocking)
@@ -452,7 +456,7 @@ export const UI = {
     dropHud()
     const body = won
       ? `<h2>${last ? 'YOU BEAT THEM ALL' : 'YOU WIN!'}</h2>
-         <p class="stat">${time(took)}</p>${record ? '<p class="record">NEW RECORD!</p>' : ''}
+         <p class="stat">${time(took)}</p>${record ? '<p class="record">NEW RECORD!</p>' : ''}${Game.arena.crits ? `<p class="crits">${Game.arena.crits} CRITICAL HITS</p>` : ''}
          <p>${last ? 'The Stick God puts down his pencil. You drew the last line.' : BOSSES[Game.bossIndex].title + ' is down.'}</p>`
       : `<h2>KNOCKED OUT</h2>
          <p class="stat">${Math.max(1, Math.ceil(boss.hp / boss.maxHp * 100))}% <small>boss hp left</small></p>

@@ -79,12 +79,12 @@ function lightning(w, tip, aim, team, mult) {
   const first = Combat.find(tip.x, tip.y, end.x, end.y, 45, team).sort((a, b) => dist(a, tip) - dist(b, tip))[0]
   if (!first) return bolt(tip, end, w.color)
   const done = new Set()
-  let from = tip, next = { t: first.target, p: { x: first.x, y: first.y } }, dmg = w.dmg * mult * first.mult
+  let from = tip, next = { t: first.target, p: { x: first.x, y: first.y }, hit: first }, dmg = w.dmg * mult
   for (let i = 0; next && i < 4; i++) {
-    const { t, p } = next, d = norm(p.x - from.x, p.y - from.y)
+    const { t, p, hit } = next, d = norm(p.x - from.x, p.y - from.y)
     bolt(from, p, w.color)
     Fx.flash(p.x, p.y, 26, w.color)
-    t.takeHit(dmg, d.x * w.knock, d.y * w.knock, from.x, from.y)
+    Combat.hurt(hit || { target: t, mult: 1, part: 'body', hx: p.x, hy: p.y }, dmg, d.x * w.knock, d.y * w.knock, from.x, from.y)
     done.add(t)
     from = p
     dmg = w.dmg * mult * 0.75
@@ -133,7 +133,7 @@ function melee(id, w, x, y, aim, team, user, mult) {
     Fx.line(x + aim.x * 40, y + aim.y * 40, bx, by, '#ffffff', 5, 0.1)
   } else hit = Combat.hitCircle(p.x, p.y, w.reach * 0.75, w.dmg * mult, w.knock, team, { x, y })
   if (w.shock) {
-    Combat.hitCircle(p.x, p.y, 150, w.shock * mult, 600, team)
+    Combat.hitCircle(p.x, p.y, 150, w.shock * mult, 600, team, p, true)
     Fx.ring(p.x, p.y, 150, '#ffe2a0', 0.3)
     Fx.burst(p.x, p.y, '#ffd070', 14, { speed: 600 })
     Fx.smoke(p.x, p.y, '#b8b0a0', 5, 30, 220)

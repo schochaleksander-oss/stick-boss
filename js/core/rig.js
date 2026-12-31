@@ -165,6 +165,13 @@ export class Rig {
     ]
   }
 
+  /** Hurt shapes of arms and legs, for stick-man bosses. */
+  limbShapes(r, mult) {
+    if (!this._last) return []
+    const l = this.limbs()
+    return [[0, 'arm'], [1, 'leg'], [3, 'leg'], [4, 'arm']].flatMap(([i, part]) => [0, 1].map(j => ({ x: l[i][j].x, y: l[i][j].y, x2: l[i][j + 1].x, y2: l[i][j + 1].y, r, mult, part })))
+  }
+
   draw(ctx) {
     if (!this._last || this.hidden || this.alpha <= 0) return
     const c = mix(this.color, '#ffffff', this.flash), k = this.k, h = this.pos[HAND_F]
@@ -191,13 +198,13 @@ export function drawBody(ctx, chains, head, headR, w, color) {
     ctx.moveTo(c[0].x, c[0].y)
     for (let j = 1; j < c.length; j++) ctx.lineTo(c[j].x, c[j].y)
   }
-  // dark edge first, so the figure reads on every background
+  // thin dark edge first, so the figure reads on every background
   ctx.strokeStyle = '#0c0c14'
-  ctx.lineWidth = w + 5
+  ctx.lineWidth = w * 1.18 + 2
   ctx.beginPath()
   for (const c of chains) path(c)
   ctx.stroke()
-  circle(ctx, head.x, head.y, headR + 2.5, '#0c0c14')
+  circle(ctx, head.x, head.y, headR + 1 + w * 0.09, '#0c0c14')
   ctx.lineWidth = w
   for (const [from, to, col] of [[0, 2, mix(color, '#000000', 0.24)], [2, 5, color]]) {
     ctx.strokeStyle = col
@@ -205,5 +212,19 @@ export function drawBody(ctx, chains, head, headR, w, color) {
     for (let i = from; i < to; i++) path(chains[i])
     ctx.stroke()
   }
-  circle(ctx, head.x, head.y, headR, color)
+  circle(ctx, head.x, head.y, headR, mix(color, '#000000', 0.2))
+  circle(ctx, head.x - headR * 0.1, head.y - headR * 0.12, headR * 0.86, color)
+  // light from the upper left
+  const o = w * 0.18
+  ctx.strokeStyle = mix(color, '#ffffff', 0.24)
+  ctx.lineWidth = w * 0.42
+  ctx.translate(-o, -o)
+  ctx.beginPath()
+  path(chains[2].slice(0, 2)) // not into the head
+  path(chains[3])
+  path(chains[4])
+  ctx.stroke()
+  ctx.translate(o, o)
+  ctx.fillStyle = mix(color, '#ffffff', 0.55)
+  ctx.beginPath(); ctx.ellipse(head.x - headR * 0.36, head.y - headR * 0.42, headR * 0.34, headR * 0.2, -0.75, 0, TAU); ctx.fill()
 }
