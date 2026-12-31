@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>audio test</title>
+<link rel="icon" href="data:,">
+<style>
+  body { background: #14141e; color: #dde; font: 12px sans-serif; margin: 8px }
+  #out { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px }
+  #out .wide { grid-column: 1 / -1 }
+  canvas { width: 100%; height: 40px; background: #0c0c14; display: block }
+  .wide canvas { height: 56px }
+  .bad { color: #f55 }
+</style>
+<div id="top">rendering...</div>
+<div id="out"></div>
+<script type="module">
+import { Game } from '../js/core/game.js'
+import { Sfx, NAMES, TRACKS, SCALES, barEvents, barCount, buffer, createEngine } from '../js/audio.js'
+window.StickBoss = { Game }
+
+const LIST = `jump land swing punch hit slash hurt ko block parry pickup throw empty teleport explosion crumble slam whoosh warn charge boss_roar boss_hurt boss_die tink win lose
+shoot_pistol shoot_shotgun shoot_smg shoot_rifle shoot_sniper shoot_rocket shoot_grenade shoot_laser shoot_flame shoot_ice shoot_bow shoot_saw zap boing
+splash hiss roar_big freeze rumble engine missile laser_beam laser_charge bell thunder pop bite web step
+ui_move ui_ok ui_back`.split(/\s+/)
+const MUSIC = 'menu fight1 fight2 fight3 fight4 final'.split(' ')
+const SR = 44100, fails = [], report = { fails, sounds: {}, music: {} }
+const fail = m => { fails.push(m); console.error(m) }
+const r3 = x => Math.round(x * 1000) / 1000
+
+function measure(d, sr) {
+  let peak = 0, sum = 0, nan = 0, low = 0, a = 0, b = 0
+  const k = 1 - Math.exp(-2 * Math.PI * 150 / sr)
+  for (const x of d) {
+    if (x !== x) { nan++; continue }
+    peak = Math.max(peak, Math.abs(x)); sum += x * x
+    a += k * (x - a); b += k * (a - b); low += b * b
+  }
+  return { peak: r3(peak), rms: r3(Math.sqrt(sum / d.length)), len: r3(d.length / sr), low: r3(low / (sum || 1)), nan }
+}
+function check(name, m) {
+  if (m.nan) fail(name + ' NaN ' + m.nan)
+  if (!(m.peak >= 0.05)) fail(name + ' silent ' + m.peak)
+  if (m.peak > 1) fail(name + ' clips ' + m.peak)
+}
+function show(name, data, m, play, wide) {
+  const el = document.createElement('div'), c = document.createElement('canvas'), b = document.createElement('button')
+  if (wide) el.className = 'wide'
+  c.width = wide ? 1300 : 250; c.height = wide ? 56 : 40
+  const x = c.getContext('2d'), n = Math.ceil(data.length / c.width), h = c.height / 2
+  x.fillStyle = wide ? '#6cf' : '#fb3'
+  for (let i = 0; i < c.width; i++) {
+    let lo = 0, hi = 0
+    for (let j = i * n; j < Math.min((i + 1) * n, data.length); j++) { lo = Math.min(lo, data[j]); hi = Math.max(hi, data[j]) }
+    x.fillRect(i, h - hi * h, 1, Math.max(1, (hi - lo) * h))
+  }
+  b.textContent = name
+  b.onclick = () => { Sfx.unlock(); setTimeout(play, 100) }
+  el.append(b, ` pk ${m.peak} rms ${m.rms} ${m.len}s low ${m.low}`, c)
+  document.getElementById('out').append(el)
+}
+// Chrome's compressor is quiet for the first moments of a context: sounds start at LEAD, which is cut off.
+const LEAD = 0.3
+async function offline(sec, fill) {
+  const o = new OfflineAudioContext(1, Math.ceil((sec + LEAD) * SR), SR), e = createEngine(o)
+  fill(e, LEAD)
+  return (await o.startRendering()).getChannelData(0).subarray(Math.round(LEAD * SR))
+}
+
+for (const n of LIST) if (!NAMES.includes(n)) fail('missing sound ' + n)
+for (const n of MUSIC) if (!TRACKS.includes(n)) fail('missing track ' + n)
+
+// the longest slice of rendering: one layer of one buffer (the page stalls no longer than that plus 6 ms)
+let slowest = 0
+for (const n of NAMES) {
+  const o = new OfflineAudioContext(1, 1, SR)
+  let t = performance.now()
+  buffer(o, n)
+  slowest = Math.max(slowest, performance.now() - t)
+}
+report.slowestWholeSoundMs = r3(slowest)
+if (slowest > 60) fail('a sound takes ' + slowest + ' ms to render')
+
+for (const n of NAMES) {
+  const sec = buffer(new OfflineAudioContext(1, 1, SR), n).duration * 1.07 + 0.02
+  const d = await offline(sec, (e, t) => e.play(n, 1, 1, t))
+  const m = report.sounds[n] = measure(d, SR)
+  check(n, m)
+  show(n, d, m, () => Sfx.play(n))
+}
+
+for (const n of MUSIC) {
+  const d = await offline(20, (e, t) => e.track(n, t).pump(t + 20))
+  const m = report.music[n] = measure(d, SR)
+  check(n, m)
+  // notes in the scale, parts that change
+  const { root, scale, bpm } = SCALES[n], bars = new Set()
+  let off = 0, notes = 0
+  for (let i = 0; i < barCount(n); i++) {
+    const ev = barEvents(n, i)
+    bars.add(JSON.stringify(ev))
+    for (const e of ev) if (!e.drum) {
+      notes++
+      const tones = e.inst === 'power' ? [e.midi, e.midi + 7] : [e.midi]
+      for (const t of tones) if (!scale.includes((t - root + 120) % 12)) off++
+    }
+  }
+  // loudness of each 4-bar part in the 20 s
+  const part = Math.floor(960 / bpm * SR / 4) * 4, parts = []
+  for (let p = 0; (p + 1) * part <= d.length; p++) parts.push(measure(d.subarray(p * part, (p + 1) * part), SR).rms)
+  Object.assign(m, { bpm, bars: barCount(n), differentBars: bars.size, notes, offScale: off, parts: parts.join(' ') })
+  if (off) fail(n + ' notes off the scale: ' + off)
+  if (bars.size < 8) fail(n + ' too few different bars: ' + bars.size)
+  show(`${n} (${bpm} bpm, ${bars.size}/${barCount(n)} different bars)`, d, m, () => Sfx.music(n), true)
+}
+
+// pitch of the rendered notes: autocorrelation must peak at the asked note
+report.pitch = {}
+for (const inst of ['bass', 'dirt', 'pad', 'brass', 'lead', 'saw', 'bell', 'pluck', 'whistle', 'choir', 'power']) {
+  const midi = inst === 'bass' || inst === 'dirt' || inst === 'power' ? 40 : 69
+  const b = buffer(new OfflineAudioContext(1, 1, SR), `i:${inst}:${midi}`), sr = b.sampleRate
+  const d = b.getChannelData(0).subarray(Math.floor(b.length * 0.1), Math.floor(b.length * 0.1) + 6000)
+  const want = sr / (440 * 2 ** ((midi - 69) / 12))
+  let best = -Infinity, lag = 0
+  for (let l = Math.floor(want * 0.75); l <= want * 1.35; l++) {
+    let s = 0
+    for (let i = 0; i + l < d.length; i++) s += d[i] * d[i + l]
+    if (s > best) { best = s; lag = l }
+  }
+  const cents = Math.round(1200 * Math.log2(want / lag))
+  report.pitch[inst] = cents
+  if (Math.abs(cents) > 60) fail(`${inst} out of tune by ${cents} cents`)
+}
+
+// worst case: many loud sounds on top of music must still not clip
+const stress = await offline(4, (e, t) => {
+  e.track('final', t).pump(t + 4)
+  NAMES.forEach((n, i) => e.play(n, 2, 1, t + 0.5 + i % 3 * 0.03))
+})
+report.stress = measure(stress, SR)
+check('stress', report.stress)
+
+document.getElementById('top').innerHTML = fails.length ? `<b class="bad">FAIL: ${fails.join('; ')}</b>` : `<b>AUDIO OK</b> stress peak ${report.stress.peak} <button id="stop">stop music</button>`
+document.getElementById('stop')?.addEventListener('click', () => Sfx.music(null))
+window.report = report
+</script>
