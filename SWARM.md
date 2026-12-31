@@ -35,7 +35,7 @@ World 1920x1080, y down, seconds, 120 steps/s. Colours for helpers are always "#
 jump land swing punch hit slash hurt ko block parry pickup throw empty teleport explosion crumble slam whoosh warn charge boss_roar boss_hurt boss_die tink win lose
 shoot_pistol shoot_shotgun shoot_smg shoot_rifle shoot_sniper shoot_rocket shoot_grenade shoot_laser shoot_flame shoot_ice shoot_bow shoot_saw zap boing
 splash hiss roar_big freeze rumble engine missile laser_beam laser_charge bell thunder pop bite web step
-ui_move ui_ok ui_back
+ui_move ui_ok ui_back crit
 Music: menu fight1 fight2 fight3 fight4 final
 Use only these. `pitch` and `volume` make variants.
 

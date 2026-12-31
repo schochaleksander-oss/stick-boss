@@ -111,14 +111,14 @@ export class Solid {
   draw(ctx) {
     if (this.art) return this.art(ctx, this)
     const { x, y, w, h } = this, r = Math.min(8, h / 2), c = mix(this.color, '#ffffff', this.flash * 0.6)
-    box(ctx, x, y, w, h, r, c)
-    if (h > 60) { // a little depth
-      ctx.fillStyle = alpha('#000000', 0.16)
-      ctx.fillRect(x, y + h * 0.45, w, h * 0.55 - r)
-    }
-    const top = Math.min(7, h / 2)
-    box(ctx, x, y, w, top, 4, this.maxHp ? lighter(c, 0.25) : this.accent)
-    if (!this.maxHp && h > 30) { ctx.fillStyle = alpha(this.accent, 0.13); ctx.fillRect(x + 2, y + top, w - 4, 12) }
+    const g = ctx.createLinearGradient(0, y, 0, y + Math.min(h, 240)), top = Math.min(6, h / 2), edge = this.maxHp ? lighter(c, 0.25) : this.accent
+    g.addColorStop(0, lighter(c, 0.1))
+    g.addColorStop(1, mix(c, '#05060c', 0.5))
+    box(ctx, x, y, w, h, r, g, '#07080f', 2)
+    box(ctx, x, y, w, top, 3, edge)
+    ctx.fillStyle = alpha('#ffffff', 0.4)
+    ctx.fillRect(x + 3, y, w - 6, 1.5)
+    if (h > 30) { ctx.fillStyle = alpha(edge, 0.14); ctx.fillRect(x + 1, y + top, w - 2, 10) }
     if (this.maxHp && this.hp < this.maxHp * 0.7) {
       line(ctx, [x + w * 0.7, y, x + w * 0.4, y + h * 0.4, x + w * 0.3, y + h * 0.7, x + w * 0.55, y + h], '#00000080', 3)
       if (this.hp < this.maxHp * 0.35) line(ctx, [x + w * 0.1, y, x + w * 0.35, y + h / 2, x + w * 0.15, y + h], '#00000080', 3)

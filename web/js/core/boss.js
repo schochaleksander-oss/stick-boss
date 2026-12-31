@@ -56,7 +56,7 @@ export class Boss {
   }
   /** Every step, also in the intro and while dying. Move limbs, gravity, .. here. */
   update(dt) {}
-  /** Hurt shapes in world coordinates: {x, y, r} or {x, y, x2, y2, r}, plus mult (damage factor, 0 = armour), contact (damage on touch). */
+  /** Hurt shapes in world coordinates: {x, y, r} or {x, y, x2, y2, r}, plus mult (damage factor, 0 = armour), part ('head', 'weak', 'arm', 'leg', 'tail'; none = body), contact (damage on touch). */
   shapes() { return [{ x: this.x, y: this.y, r: 60 }] }
   /** Where bots, touch aim and homing shots aim. */
   aimPoint() { return P(this.x, this.y) }
@@ -154,7 +154,7 @@ export class Boss {
     Game.arena.won()
   }
 
-  takeHit(dmg) {
+  takeHit(dmg, kx = 0, ky = 0) {
     if (this.dead || this.hp <= 0 || this.invulnerable) return false
     if (dmg <= 0) { // armour
       if (this._tink <= 0) { this._tink = 0.12; Sfx.play('tink', 0.7) }
@@ -162,6 +162,7 @@ export class Boss {
     }
     this.hp = Math.max(0, this.hp - dmg)
     this.flash = 1
+    this.rig?.push(kx * 0.5, ky * 0.5) // stick-man bosses reel
     if (this._hurtSound <= 0) { this._hurtSound = 0.09; Sfx.play('boss_hurt', 0.7) }
     return true
   }

@@ -43,7 +43,7 @@ export class Boss extends Base {
   aimPoint() { return P(this.x, this.cy - 40 * this.rig.k) }
   shapes() {
     const k = this.rig.k, y = this.cy
-    return [{ x: this.x, y: y - 16 * k, x2: this.x, y2: y - 66 * k, r: 14 * k }, { x: this.x, y: y - 84 * k, r: 17 * k, mult: 1.3 }]
+    return [{ x: this.x, y: y - 42 * k, x2: this.x, y2: y - 66 * k, r: 14 * k }, { x: this.x, y: y - 84 * k, r: 17 * k, mult: 1.5, part: 'head' }, ...this.rig.limbShapes(7 * k, 0.7)]
   }
   say(words, secs = 1.6) { this.words = words; this.wordsT = secs }
 
@@ -658,7 +658,7 @@ class Copy extends Minion {
     super(x, y, { hp: 30, w: 34, h: 100, contact: 8, color: GOLD, life: 16 })
     this.rig = Object.assign(new Rig(), { k: 1.05, width: 8, color: '#fff0b8' })
   }
-  shapes() { return [{ x: this.x, y: this.y - 24, x2: this.x, y2: this.y - 80, r: 20 }] }
+  shapes() { return [{ x: this.x, y: this.y - 24, x2: this.x, y2: this.y - 62, r: 20 }, { x: this.x, y: this.y - 82, r: 18, mult: 1.6, part: 'head' }] }
   update(dt) {
     const p = Game.world.players().sort((a, b) => dist(a, this) - dist(b, this))[0]
     const dir = p ? Math.sign(p.x - this.x) || 1 : 1

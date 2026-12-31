@@ -5,7 +5,7 @@ import { Fx } from './fx.js'
 import { Sfx } from '../audio.js'
 import { Weapons } from '../weapons.js'
 import { Input } from './input.js'
-import { Rig } from './rig.js'
+import { Rig, HEAD, HIP, FOOT_F, FOOT_B } from './rig.js'
 import { Pickup } from './pickup.js'
 import { Ragdoll } from './ragdoll.js'
 import { P, TAU, alpha, glow, limit, mix, norm, rnd, toward } from './util.js'
@@ -27,7 +27,7 @@ export class Fighter {
   age = 0
   god = false      // tests
   floor = null; wall = 0; drop = 0
-  _invul = 0; _coyote = 0; _buffer = 0; _cool = 0; _blockTime = 0; _wantBlock = false; _airJump = true; _wallLock = 0; _stun = 0; _slow = 0; _burn = 0; _wasFloor = true; _empty = 0
+  _invul = 0; _coyote = 0; _buffer = 0; _cool = 0; _blockTime = 0; _wantBlock = false; _airJump = true; _wallLock = 0; _stun = 0; _slow = 0; _leg = 0; _burn = 0; _wasFloor = true; _empty = 0
 
   constructor(index, color, device) {
     this.index = index
@@ -40,6 +40,12 @@ export class Fighter {
 
   center() { return P(this.x, this.y - 58) }
   shape() { return { x: this.x, y: this.y - 15, x2: this.x, y2: this.y - 73, r: 15 } }
+  /** Head and legs follow the drawn body, also while he tumbles. */
+  headShape() { const h = this.rig.pos[HEAD]; return h ? { x: h.x, y: h.y, r: 13 } : { x: this.x, y: this.y - 82, r: 13 } }
+  legShape() {
+    const p = this.rig.pos, h = p[HIP]
+    return h ? { x: h.x, y: h.y + 10, x2: (p[FOOT_F].x + p[FOOT_B].x) / 2, y2: (p[FOOT_F].y + p[FOOT_B].y) / 2, r: 8 } : { x: this.x, y: this.y - 28, r: 8 }
+  }
   safe(s) { this._invul = Math.max(this._invul, s) }
   /** Slowed for a while (ice, webs). */
   slow(s) { this._slow = Math.max(this._slow, s) }
@@ -55,14 +61,14 @@ export class Fighter {
     this._cool = 0.12
     this._empty = 0
     Sfx.play('pickup')
-    Fx.text(this.x, this.y - 118, Weapons.DATA[id].name, '#ffffff', 28)
+    Fx.text(this.x, this.y - 118, Weapons.DATA[id].name, '#ffffff', 26)
   }
 
   step(dt) {
     if (this.dead) return
     this.age += dt
     this.input.poll(this, dt)
-    for (const t of ['_invul', '_coyote', '_buffer', '_cool', '_wallLock', '_stun', '_slow', '_burn', 'drop']) this[t] = Math.max(0, this[t] - dt)
+    for (const t of ['_invul', '_coyote', '_buffer', '_cool', '_wallLock', '_stun', '_slow', '_leg', '_burn', 'drop']) this[t] = Math.max(0, this[t] - dt)
     const control = !this.frozen && this._stun <= 0
     this._move(dt, control)
     this._block(dt, control)
@@ -88,7 +94,7 @@ export class Fighter {
   _move(dt, control) {
     const i = this.input, floor = this.floor, w = Game.world
     const x = control ? i.move : 0
-    const top = SPEED * (this._slow > 0 ? 0.5 : 1) * (this.blocking ? 0.55 : 1)
+    const top = SPEED * (this._slow > 0 ? 0.5 : this._leg > 0 ? 0.7 : 1) * (this.blocking ? 0.55 : 1)
     if (this._wallLock <= 0) {
       let rate = floor ? (x ? 4300 : 3000) * (floor.friction ?? 1) : x ? 2700 : 450
       if (Math.abs(this.vx) > top && Math.sign(this.vx) === Math.sign(x)) rate *= 0.3 // keep the speed of knock-backs and wall jumps
@@ -212,7 +218,7 @@ export class Fighter {
     Sfx.play('throw')
   }
 
-  takeHit(dmg, kx, ky, fx, fy) {
+  takeHit(dmg, kx, ky, fx, fy, part = 'body') {
     if (this.dead || this._invul > 0) return false
     const a = this.input.aim
     if (this.blocking && this.covers(fx, fy)) {
@@ -246,7 +252,8 @@ export class Fighter {
     this.vy = this.vy * 0.3 + ky
     this.rig.push(kx * 0.8, ky * 0.8)
     // a heavy hit knocks the strength out of him for a moment
-    const down = dmg >= 14 ? Math.min(0.28 + dmg * 0.008, 0.55) : 0
+    const down = dmg >= 14 ? Math.min(0.28 + dmg * 0.008, 0.55) + (part === 'head' ? 0.12 : 0) : 0
+    if (part === 'leg') this._leg = 0.9 // limps
     if (down) this.rig.tumble(down, (Math.sign(kx) || 1) * (9 + dmg * 0.25))
     this.rig.flash = 1
     this._invul = 0.35 + down * 1.3
@@ -282,7 +289,7 @@ export class Fighter {
   }
   respawn(x, y) {
     this.rig.limp = this.rig.turn = 0
-    Object.assign(this, { x, y, vx: 0, vy: 0, hp: MAX_HP, guard: 1, _burn: 0, _slow: 0, _stun: 0, _invul: 0, frozen: false, dead: false })
+    Object.assign(this, { x, y, vx: 0, vy: 0, hp: MAX_HP, guard: 1, _burn: 0, _slow: 0, _leg: 0, _stun: 0, _invul: 0, frozen: false, dead: false })
     this.safe(2)
     Fx.ring(x, y - 58, 120, this.color)
     Sfx.play('teleport', 0.6)

@@ -40,7 +40,7 @@ export class Boss extends Base {
 
   aimPoint() { return P(this.x, this.y) }
   shapes() {
-    const s = [{ x: this.x, y: this.y, r: this.phase === 3 ? 66 : 56, mult: this.slump ? 1.3 : 1 }]
+    const s = [{ x: this.x, y: this.y, r: this.phase === 3 ? 66 : 56, mult: this.slump ? 1.4 : 1, part: this.slump ? 'weak' : 'body' }]
     for (const p of this.parts) if (!p.gone) s.push({ x: this.x + p.x, y: this.y + p.y, r: Math.min(p.rx, p.ry + 8), mult: p.id === 'head' && this.phase === 3 ? 0.6 : p.mult })
     for (const f of this.fists) s.push({ x: f.x, y: f.y, r: 50, mult: 0 })
     return s

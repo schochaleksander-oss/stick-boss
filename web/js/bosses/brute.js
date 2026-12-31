@@ -22,7 +22,7 @@ export class Boss extends Base {
   rig = Object.assign(new Rig(), { k: 3.1, width: 8, stiffness: 420, damping: 22 })
 
   aimPoint() { return P(this.x, this.y - 170) }
-  shapes() { return [{ x: this.x, y: this.y - 34, x2: this.x, y2: this.y - 196, r: 36 }, { x: this.x, y: this.y - 256, r: 48, mult: 1.4 }] }
+  shapes() { return [{ x: this.x, y: this.y - 126, x2: this.x, y2: this.y - 196, r: 36 }, { x: this.x, y: this.y - 256, r: 48, mult: 1.6, part: 'head' }, ...this.rig.limbShapes(18, 0.7)] }
 
   enter() {
     this.x = 1400

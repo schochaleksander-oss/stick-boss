@@ -48,14 +48,20 @@ export class Backdrop {
     for (let i = 0; i < steps; i++) this.step(1 / 120, W, floor)
     x.setTransform(h / H, 0, 0, h / H, 0, 0)
     x.clearRect(0, 0, W, H)
-    x.fillStyle = '#1d1c33'
+    const sky = x.createRadialGradient(W * 0.5, floor, 0, W * 0.5, floor, W * 0.6)
+    sky.addColorStop(0, '#ff7a3d66'); sky.addColorStop(0.5, '#a8406a2e'); sky.addColorStop(1, '#a8406a00')
+    x.fillStyle = sky
+    x.fillRect(0, 0, W, H)
+    x.fillStyle = '#161a2b'
     x.beginPath(); x.moveTo(0, H)
     for (let i = 0; i <= 12; i++) x.lineTo(W * i / 12, floor - 90 - 55 * Math.sin(i * 2.3))
     x.lineTo(W, H); x.fill()
-    x.fillStyle = '#2b2946'
+    const ground = x.createLinearGradient(0, floor, 0, H)
+    ground.addColorStop(0, '#232a42'); ground.addColorStop(1, '#0d101c')
+    x.fillStyle = ground
     x.fillRect(0, floor, W, H - floor)
-    x.fillStyle = INK
-    x.fillRect(0, floor, W, 6)
+    x.fillStyle = '#ffb06a'
+    x.fillRect(0, floor, W, 2)
     for (const d of this.drops) {
       x.strokeStyle = '#ffffff55'; x.lineWidth = 2
       x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x, d.y - 34); x.stroke()

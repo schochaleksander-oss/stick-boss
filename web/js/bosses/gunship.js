@@ -34,8 +34,8 @@ export class Boss extends Base {
     const y = this.y + this.bob, f = this.face
     return [
       { x: this.x - f * 45, y, x2: this.x + f * 70, y2: y, r: 74 },
-      { x: this.x + f * 72, y: y - 28, r: 52, mult: 1.3 },
-      { x: this.x - f * 110, y: y - 12, x2: this.x - f * 245, y2: y - 22, r: 24, mult: 0.7 },
+      { x: this.x + f * 72, y: y - 28, r: 52, mult: 1.5, part: 'weak' },
+      { x: this.x - f * 110, y: y - 12, x2: this.x - f * 245, y2: y - 22, r: 24, mult: 0.7, part: 'tail' },
     ]
   }
 
@@ -638,7 +638,7 @@ class Soldier extends Minion {
     r.step(dt, this.x, this.y)
   }
   aimPoint() { return P(this.x, this.y - 50) }
-  shapes() { return [{ x: this.x, y: this.y - 18, x2: this.x, y2: this.y - 70, r: 18 }] }
+  shapes() { return [{ x: this.x, y: this.y - 18, x2: this.x, y2: this.y - 60, r: 18 }, { x: this.x, y: this.y - 80, r: 17, mult: 1.6, part: 'head' }] }
   draw(ctx) {
     if (this.chute) {
       const x = this.x, y = this.y - 175, s = Math.sin(this.age * 4) * 8

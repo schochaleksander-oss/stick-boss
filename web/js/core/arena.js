@@ -9,6 +9,23 @@ import { Pickup } from './pickup.js'
 import { clamp, dist, lerp, rnd } from './util.js'
 import { sim } from './sim.js'
 
+// Dark corners and a dark strip behind the bars, one small picture for all.
+let shade = null
+function paintShade() {
+  const c = document.createElement('canvas'), x = c.getContext('2d')
+  c.width = 320
+  c.height = 180
+  const v = x.createRadialGradient(160, 95, 80, 160, 95, 200)
+  v.addColorStop(0, 'rgba(6,7,16,0)'); v.addColorStop(1, 'rgba(6,7,16,0.6)')
+  x.fillStyle = v
+  x.fillRect(0, 0, 320, 180)
+  const t = x.createLinearGradient(0, 0, 0, 34)
+  t.addColorStop(0, 'rgba(6,7,16,0.6)'); t.addColorStop(1, 'rgba(6,7,16,0)')
+  x.fillStyle = t
+  x.fillRect(0, 0, 320, 34)
+  return c
+}
+
 const LEFT = -400, TOP = -200, WIDE = 2720, TALL = 1500 // the painted scenery
 
 export class Arena {
@@ -81,6 +98,7 @@ export class Arena {
     const p = this.boss.aimPoint(), ok = this.level.spawns.filter(s => this.world.groundY(s.x, s.y - 40, 500) !== null)
     return (ok.length ? ok : this.level.spawns).reduce((a, b) => dist(b, p) > dist(a, p) ? b : a)
   }
+  crits = 0 // hits on heads and weak spots
   won() {
     if (this.state === 'lost') return
     this.state = 'won'
@@ -129,6 +147,7 @@ export class Arena {
     if (!boss.hidden) boss.drawBack(ctx)
     for (const s of w.solids) s.draw(ctx)
     for (const c of w.crates) c.draw(ctx)
+    this._shadows(ctx)
     Fx.drawWarnings(ctx)
     for (const r of w.ragdolls) r.draw(ctx)
     if (!boss.hidden) boss.draw(ctx)
@@ -138,7 +157,22 @@ export class Arena {
     for (const s of w.shots) s.draw(ctx)
     Fx.draw(ctx)
     l.drawFront(ctx, l.time)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(shade ??= paintShade(), 0, 0, W, H)
     return v
+  }
+  /** Soft shadow on the ground below everybody, smaller with height. */
+  _shadows(ctx) {
+    const w = this.world, one = (o, r) => {
+      const y = w.groundY(o.x, o.y - 12, 420)
+      if (y === null) return
+      const k = 1 - clamp((y - o.y) / 420, 0, 1)
+      ctx.fillStyle = `rgba(0,0,0,${(0.42 * k).toFixed(3)})`
+      ctx.beginPath(); ctx.ellipse(o.x, y + 2, r * (0.5 + 0.5 * k), Math.min(r * 0.16, 9), 0, 0, 7); ctx.fill()
+    }
+    for (const f of w.fighters) if (!f.dead) one(f, 30)
+    for (const p of w.pickups) one(p, 24)
+    for (const e of w.enemies) if (!e.hidden) one(e, e === this.boss ? 72 : 28)
   }
   _paint() {
     this._quality = Game.quality

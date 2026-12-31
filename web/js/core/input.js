@@ -97,28 +97,28 @@ export const Devices = {
     const l = this.layout()
     for (const role of ['move', 'aim']) {
       const t = this.touch(role), b = l[role], x = t ? t.x0 : b.x, y = t ? t.y0 : b.y, s = this.stick(role)
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = alpha('#ffffff', t ? 0.5 : 0.25)
+      ctx.lineWidth = 1.5
+      ctx.strokeStyle = alpha('#ffffff', t ? 0.55 : 0.28)
       ctx.beginPath(); ctx.arc(x, y, b.r, 0, TAU); ctx.stroke()
-      circle(ctx, x, y, b.r, alpha('#10101c', t ? 0.25 : 0.18))
-      circle(ctx, x + s.x * b.r, y + s.y * b.r, b.r * 0.45, alpha(role === 'aim' ? '#ff6a5c' : '#ffffff', t ? 0.75 : 0.35))
+      circle(ctx, x, y, b.r, alpha('#0b0d16', t ? 0.4 : 0.28))
+      circle(ctx, x + s.x * b.r, y + s.y * b.r, b.r * 0.45, alpha(role === 'aim' ? '#ff4655' : '#ffffff', t ? 0.85 : 0.45))
     }
     const f = Game.arena?.fighters.find(o => o.index === Game.me || o.input.device === 'solo' || o.input.device === 'touch')
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const [role, name] of [['jump', 'JUMP'], ['block', 'SHIELD'], ['throw', 'THROW']]) {
       const b = l[role], on = !!this.touch(role), dim = role === 'throw' ? !f?.weapon : role === 'block' && !!f && f.guard < 1 && !f.blocking
-      circle(ctx, b.x, b.y, b.r, alpha(on ? '#ffffff' : '#10101c', on ? 0.55 : 0.35))
+      circle(ctx, b.x, b.y, b.r, alpha(on ? '#ffffff' : '#0b0d16', on ? 0.8 : 0.5))
       ctx.strokeStyle = alpha('#ffffff', dim ? 0.15 : 0.5)
-      ctx.lineWidth = 2.5
+      ctx.lineWidth = 1.5
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.stroke()
       if (role === 'block' && f && f.guard < 1) { // fills up while the shield comes back
-        ctx.strokeStyle = f.blocking ? '#a6dcff' : '#ff8070'
-        ctx.lineWidth = 5
+        ctx.strokeStyle = f.blocking ? '#a6dcff' : '#ff4655'
+        ctx.lineWidth = 4
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -TAU / 4, -TAU / 4 + TAU * Math.max(0, f.guard)); ctx.stroke()
       }
-      ctx.fillStyle = alpha(on ? '#10101c' : '#ffffff', dim ? 0.25 : 0.9)
-      ctx.font = `700 ${Math.round(11 * l.u)}px system-ui, sans-serif`
+      ctx.fillStyle = alpha(on ? '#0b0d16' : '#ffffff', dim ? 0.25 : 0.9)
+      ctx.font = `800 ${Math.round(14 * l.u)}px "Barlow Condensed", system-ui, sans-serif`
       ctx.fillText(name, b.x, b.y)
     }
     ctx.textBaseline = 'alphabetic'

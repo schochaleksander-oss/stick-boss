@@ -66,9 +66,9 @@ export class Boss extends Base {
   aimPoint() { return P(clamp(this.x, 200, 1720), clamp(this.y, 250, FLOOR - 40)) }
   shapes() {
     const out = []
-    if (seen(this)) out.push({ x: this.x, y: this.y, r: 56, mult: 1.3, contact: this.biting ? 20 : 0 })
+    if (seen(this)) out.push({ x: this.x, y: this.y, r: 56, mult: 1.5, part: 'head', contact: this.biting ? 20 : 0 })
     for (let i = 2; i < N - this.popped; i += 2) if (seen(this.segs[i])) out.push({ x: this.segs[i].x, y: this.segs[i].y, r: radius(i) })
-    for (const p of this.tailPoints()) if (p.r > 20 && seen(p)) out.push({ x: p.x, y: p.y, r: p.r })
+    for (const p of this.tailPoints()) if (p.r > 20 && seen(p)) out.push({ x: p.x, y: p.y, r: p.r, mult: 0.7, part: 'tail' })
     return out
   }
   tailPoints() {
