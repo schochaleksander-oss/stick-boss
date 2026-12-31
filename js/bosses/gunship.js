@@ -1,4 +1,4 @@
-// AIR BILL: a grumpy attack helicopter over a night train. Strafes, missiles, bombs; later soldiers, a hooked crate
+// WARHAWK: an attack helicopter over a night train. Strafes, missiles, bombs; later soldiers, a hooked crate
 // and a spotlight laser; at the end he burns and rams the train. Comes down to "reload" after every attack.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
@@ -10,7 +10,7 @@ import { Fx, FONT } from '../core/fx.js'
 import { Sfx } from '../audio.js'
 import { Rig } from '../core/rig.js'
 import { Ragdoll } from '../core/ragdoll.js'
-import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, line, mix, norm, pick, poly, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, line, mix, norm, oval, pick, poly, rnd, toward } from '../core/util.js'
 
 const ROOF = 860, LOW = 748, EDGE = '#0c0c14'
 
@@ -30,12 +30,16 @@ export class Boss extends Base {
 
   get bob() { return this.dead || this.dazed ? 0 : Math.sin(this.age * 3.1) * 9 }
   aimPoint() { return P(this.x, this.y + this.bob) }
+  get angle() { return this.tilt + this.spin + (this.dazed ? 0.16 + Math.sin(this.age * 5) * 0.03 : 0) }
   shapes() {
-    const y = this.y + this.bob, f = this.face
+    const c = Math.cos(this.angle), s = Math.sin(this.angle)
+    const at = (x, y) => P(this.x + this.face * (x * c - y * s), this.y + this.bob + x * s + y * c)
+    const part = (x, y, X, Y, r, more) => { const a = at(x, y), b = at(X, Y); return { x: a.x, y: a.y, x2: b.x, y2: b.y, r, ...more } }
     return [
-      { x: this.x - f * 45, y, x2: this.x + f * 70, y2: y, r: 74 },
-      { x: this.x + f * 72, y: y - 28, r: 52, mult: 1.5, part: 'weak' },
-      { x: this.x - f * 110, y: y - 12, x2: this.x - f * 245, y2: y - 22, r: 24, mult: 0.7, part: 'tail' },
+      part(-44, -4, -20, -4, 74), part(0, 30, 122, 26, 46),
+      part(56, -40, 110, -34, 34, { mult: 1.5, part: 'weak' }), // cockpit
+      part(-100, -8, -254, -21, 18, { mult: 0.7, part: 'tail' }), part(-228, -34, -268, -92, 13, { mult: 0.7, part: 'tail' }),
+      part(-110, 108, 122, 104, 9, { mult: 0.7, part: 'leg' }),
     ]
   }
 
@@ -47,7 +51,7 @@ export class Boss extends Base {
     this.mouth = 1
     Sfx.play('boss_roar')
     Fx.shake(14)
-    Fx.text(this.x, this.y - 190, 'TICKETS, PLEASE!', '#ffd24a', 58)
+    Fx.text(this.x, this.y - 190, 'TARGET LOCKED', '#ffd24a', 58)
     yield 0.75
     this.mouth = 0
     // a short burst into the sky, just to show off
@@ -91,7 +95,7 @@ export class Boss extends Base {
     const t = this.targetPos(true), x = clamp(t.x + (t.x < this.x ? 170 : -170), 300, 1620)
     yield* this.fly(x, LOW, 750)
     this.look()
-    Fx.text(this.x, this.y - 150, pick(['RELOADING...', 'ONE SEC...', 'OUT OF AMMO', 'PHEW']), '#cfe3ff', 36)
+    Fx.text(this.x, this.y - 150, 'RELOADING', '#cfe3ff', 36)
     Sfx.play('empty')
     yield seconds
     yield* this.fly(this.x, 480, 700)
@@ -133,7 +137,7 @@ export class Boss extends Base {
     yield* this.fly(this.x > 960 ? 1500 : 420, 360)
     this.look()
     Sfx.play('warn')
-    Fx.text(this.x, this.y - 150, 'FOX TWO!', '#ff9a70', 40)
+    Fx.text(this.x, this.y - 150, 'MISSILES AWAY', '#ff9a70', 40)
     this.mouth = 1
     yield 0.5
     const n = 1 + this.phase
@@ -201,7 +205,7 @@ export class Boss extends Base {
   *soldiers() {
     const d = this.x > 960 ? -1 : 1
     yield* this.fly(d > 0 ? 450 : 1470, 330)
-    Fx.text(this.x, this.y - 150, 'GO GO GO!', '#b8ff80', 44)
+    Fx.text(this.x, this.y - 150, 'TROOPS OUT', '#b8ff80', 44)
     Sfx.play('warn')
     yield 0.4
     const n = Math.min(this.phase === 3 ? 3 : 2, 4 - this.squad().length)
@@ -220,7 +224,7 @@ export class Boss extends Base {
     this.face = d
     this.hook = P(this.x, this.y + 110)
     Sfx.play('web')
-    Fx.text(this.x, this.y - 150, 'SPECIAL DELIVERY', '#ffd24a', 40)
+    Fx.text(this.x, this.y - 150, 'HEAVY LOAD', '#ffd24a', 40)
     yield 0.35
     Fx.warnLine(this.x, ROOF - 60, d > 0 ? 1800 : 120, ROOF - 60, 120, 0.9)
     Sfx.play('warn')
@@ -235,7 +239,7 @@ export class Boss extends Base {
       this.x = x0 + (x1 - x0) * ease.io(k)
       this.hook.x = this.x + d * Math.sin(a) * 400
       this.hook.y = Math.min(ROOF - 46, this.y + this.bob + Math.cos(a) * 400)
-      if (Combat.hitCircle(this.hook.x, this.hook.y, 56, 26, 1100, 'enemy')) Fx.text(this.hook.x, this.hook.y - 70, 'CLONK', '#ffd24a', 50)
+      if (Combat.hitCircle(this.hook.x, this.hook.y, 56, 26, 1100, 'enemy')) Fx.text(this.hook.x, this.hook.y - 70, 'CRUSHED', '#ffd24a', 50)
       yield 0
     }
     Fx.chunks(this.hook.x, this.hook.y, '#a8713d', 22, 700, 18)
@@ -289,7 +293,7 @@ export class Boss extends Base {
     Fx.warnLine(this.x, this.y, tx, ty, 150, 0.9)
     Fx.warnCircle(tx, ROOF, 190, 1.3)
     Sfx.play('boss_roar', 1, 1.4)
-    Fx.text(this.x, this.y - 140, 'END OF THE LINE!', '#ff7050', 46)
+    Fx.text(this.x, this.y - 140, 'BURN IT DOWN', '#ff7050', 46)
     yield* this.move(this.x - d * 60, this.y - 40, 0.9)
     const x0 = this.x, y0 = this.y
     Sfx.play('whoosh', 1, 0.4)
@@ -304,7 +308,7 @@ export class Boss extends Base {
     this.mouth = 0
     this.dazed = true
     this.rotor = 0.15
-    Fx.text(this.x, this.y - 130, 'OUCH.', '#ffffff', 52)
+    Fx.text(this.x, this.y - 130, 'ENGINE HIT', '#ffffff', 52)
     yield 2.8
     this.dazed = false
     this.rotor = 1
@@ -329,14 +333,14 @@ export class Boss extends Base {
       Fx.chunks(this.x, this.y, '#8fa3b8', 5, 600)
       yield 0.18
     }
-    Fx.text(this.x, this.y - 135, phase === 2 ? 'BRING IN THE CARGO!' : 'WHO NEEDS A PILOT LICENCE?!', phase === 2 ? '#ffd24a' : '#ff6a40', 52)
+    Fx.text(this.x, this.y - 135, phase === 2 ? 'ALL WEAPONS FREE' : 'NO WITNESSES', phase === 2 ? '#ffd24a' : '#ff6a40', 52)
     yield 0.8
     this.mouth = 0
   }
   *death() {
     this.mouth = 1
     for (const e of Game.world.enemies) if (e instanceof Missile) e.kill()
-    Fx.text(this.x, this.y - 170, 'MAYDAY! MAYDAY!', '#ff6a40', 54)
+    Fx.text(this.x, this.y - 170, 'MAYDAY', '#ff6a40', 54)
     const x0 = this.x, y0 = this.y, d = x0 > 960 ? -1 : 1
     let boom = 0
     yield* this.over(1.7, k => {
@@ -353,7 +357,6 @@ export class Boss extends Base {
     Combat.explode(this.x, this.y, 260, 0, 'player')
     Fx.chunks(this.x, this.y, '#8fa3b8', 30, 1100, 30)
     Fx.chunks(this.x, this.y, '#5a6b82', 20, 900, 40)
-    Fx.text(this.x, this.y - 200, 'I WANT A REFUND', '#ffd24a', 50)
     this.hidden = true
     yield 1.1
   }
@@ -371,7 +374,7 @@ export class Boss extends Base {
   draw(ctx) {
     const y = this.y + this.bob, f = this.face, fl = this.flash, burn = this.phase === 3
     const col = c => mix(c, '#ffffff', fl * 0.8)
-    const body = col(burn ? '#8a7580' : this.color), dark = col(burn ? '#4d3d4c' : '#54667f'), light = col(burn ? '#b59a9a' : '#bccbdc')
+    const body = col(burn ? '#5a4448' : '#4c5a63'), dark = col(burn ? '#33262c' : '#2c363f'), light = col(burn ? '#8a6a68' : '#7f909c')
     const look = this.targetPos(true)
     if (burn) glow(ctx, this.x, y, 270, '#ff5020', 0.45 + 0.15 * Math.sin(this.age * 11))
     if (this.hook) {
@@ -386,7 +389,7 @@ export class Boss extends Base {
     ctx.save()
     ctx.translate(this.x, y)
     ctx.scale(f, 1)
-    ctx.rotate(this.tilt + this.spin + (this.dazed ? 0.16 + Math.sin(this.age * 5) * 0.03 : 0))
+    ctx.rotate(this.angle)
     const t = this.age * 38 * this.rotor
     // tail boom, fin, tail rotor
     poly(ctx, [-70, -40, -268, -34, -272, -8, -70, 24], dark, EDGE, 5)
@@ -419,69 +422,43 @@ export class Boss extends Base {
     ctx.bezierCurveTo(10, -74, 70, -86, 108, -60)
     ctx.bezierCurveTo(132, -44, 146, -24, 148, -6)
     ctx.closePath()
-    ctx.fillStyle = '#1d3350'
-    ctx.fill()
-    const scare = this.dazed || this.dead
-    line(ctx, [62, -6, 66, -26], EDGE, 11)
-    line(ctx, [62, -6, 66, -26], '#f2e6c8', 6)
-    line(ctx, [65, -22, 84, -14 + Math.sin(this.age * 8) * 4, 94, -22], '#f2e6c8', 6)
-    circle(ctx, 66, -40, 18, EDGE)
-    circle(ctx, 66, -40, 15, '#f2e6c8')
-    poly(ctx, [48, -47, 52, -61, 74, -63, 82, -50, 94, -47], '#3b4a2e', EDGE, 3)
-    for (const x of [63, 76]) { circle(ctx, x, -42, 6, EDGE); circle(ctx, x, -42, 4, scare ? '#ffffff' : '#8fe8ff') }
-    if (scare) circle(ctx, 70, -30, 5, EDGE)
-    else line(ctx, [66, -31, 76, -31], EDGE, 3)
-    ctx.beginPath()
-    ctx.moveTo(18, -6)
-    ctx.bezierCurveTo(10, -74, 70, -86, 108, -60)
-    ctx.bezierCurveTo(132, -44, 146, -24, 148, -6)
-    ctx.closePath()
-    ctx.fillStyle = alpha('#9ad8ff', 0.16)
+    ctx.fillStyle = '#10161f'
     ctx.fill()
     ctx.stroke()
-    line(ctx, [36, -52, 58, -68], alpha('#ffffff', 0.7), 6)
-    // face: two eyes on the hull that follow the player, a shark mouth
-    const dx = (look.x - this.x) * f, dy = look.y - y, n = norm(dx, dy), blink = this.age % 3.3 < 0.12
-    for (const [ex, ey, r] of [[-48, -20, 27], [2, -18, 31]]) {
-      circle(ctx, ex, ey, r + 5, EDGE)
-      circle(ctx, ex, ey, r, burn ? '#fff0c0' : '#ffffff')
-      if (this.dazed || this.dead) {
-        const s = []
-        for (let i = 0; i < 26; i++) { const a = i * 0.6 + this.age * 8, q = i * r / 30; s.push(ex + Math.cos(a) * q, ey + Math.sin(a) * q) }
-        line(ctx, s, EDGE, 4)
-      } else if (blink) box(ctx, ex - r, ey - r, r * 2, r * 2, r, dark)
-      else {
-        circle(ctx, ex + n.x * r * 0.42, ey + n.y * r * 0.42, burn ? r * 0.26 : r * 0.42, burn ? '#c01818' : '#1a1024')
-        circle(ctx, ex + n.x * r * 0.42 - 4, ey + n.y * r * 0.42 - 4, 4, '#ffffff')
-      }
-    }
-    const angry = 6 + this.phase * 5
-    line(ctx, [-80, -58 - angry * 0.4, -30, -52 + angry], EDGE, 13)
-    line(ctx, [-18, -52 + angry, 36, -60 - angry * 0.4], EDGE, 13)
-    const open = 10 + this.mouth * 20 + (burn ? Math.abs(Math.sin(this.age * 9)) * 9 : 0)
-    poly(ctx, [-20, 24, 40, 30, 110, 20, 162, 14, 150, 42 + open * 0.4, 90, 42 + open, 20, 42 + open * 0.6], '#4a0f1c', EDGE, 5)
-    for (let i = 0; i < 7; i++) {
-      const x = -6 + i * 24, top = 26 + Math.sin(i * 0.5) * 3 - (i > 4 ? (i - 4) * 4 : 0)
-      poly(ctx, [x, top, x + 11, top + 13, x + 21, top], '#f4f1e6', EDGE, 2)
-      if (i < 6) poly(ctx, [x + 8, 40 + open * 0.75, x + 17, 27 + open * 0.75, x + 27, 40 + open * 0.7], '#f4f1e6', EDGE, 2)
-    }
+    line(ctx, [62, -70, 78, -8], dark, 6) // frame
+    line(ctx, [30, -34, 134, -34], dark, 5)
+    line(ctx, [36, -52, 58, -68], alpha('#9ad8ff', 0.6), 5)
+    glow(ctx, 96, -24, 44, '#ff2a20', this.dead ? 0 : 0.5)
+    // armour plates with rivets
+    poly(ctx, [-92, -40, -14, -58, 8, -8, -14, 34, -98, 26], light, EDGE, 4)
+    poly(ctx, [-84, -34, -20, -48, -2, -8, -20, 6, -90, 0], body)
+    for (const [px, py] of [[-82, -30], [-24, -44], [-6, -8], [-24, 24], [-88, 18]]) circle(ctx, px, py, 3.5, EDGE)
+    poly(ctx, [-6, 34, 60, 26, 150, 22, 140, 46, 96, 62, 10, 60], dark, EDGE, 4)
+    // sensor under the nose: follows its target
+    const n = norm((look.x - this.x) * f, look.y - y), on = !(this.dead || this.dazed && this.age % 0.3 < 0.15)
+    circle(ctx, 136, 26, 23, EDGE)
+    circle(ctx, 136, 26, 18, '#171c24')
+    if (on) glow(ctx, 136 + n.x * 7, 26 + n.y * 7, 46, '#ff2a20')
+    circle(ctx, 136 + n.x * 7, 26 + n.y * 7, 9, on ? '#ff3a28' : '#4a2020')
+    circle(ctx, 136 + n.x * 9, 26 + n.y * 9, 3.5, on ? '#ffd8c8' : '#4a2020')
+    // rocket pod
+    box(ctx, -52, 36, 74, 30, 8, '#262d36', EDGE, 4)
+    for (const [px, py] of [[8, 45], [8, 57], [-4, 51]]) circle(ctx, px, py, 4.5, '#ff7a40')
     // gun, lamp
     box(ctx, 70, 66, 46, 22, 8, '#3a4152', EDGE, 4)
     line(ctx, [112, 74, 148, 78], EDGE, 9)
     line(ctx, [112, 82, 148, 86], EDGE, 9)
     // tail lettering and lights
-    ctx.fillStyle = '#ffd24a'
+    ctx.fillStyle = light
     ctx.save()
     ctx.translate(-168, -10)
     ctx.scale(f, 1)
     ctx.font = `900 26px ${FONT}`
     ctx.textAlign = 'center'
-    ctx.fillText('BILL', 0, 0)
+    ctx.fillText('W-07', 0, 0)
     ctx.restore()
     if (this.age % 1 < 0.5) glow(ctx, -282, -102, 40, '#ff3030')
-    if (burn) { // bandage and soot
-      line(ctx, [-66, -74, -22, -52], '#f4efe0', 16)
-      line(ctx, [-52, -52, -36, -76], '#f4efe0', 16)
+    if (burn) { // soot
       for (const [x, yy, r] of [[-88, 18, 16], [118, -30, 10], [-160, -30, 12]]) circle(ctx, x, yy, r, alpha('#140d14', 0.55))
     } else if (this.phase === 2) line(ctx, [-100, 0, -76, 8, -88, 22, -64, 34], EDGE, 4)
     // main rotor: a blur and two blades
@@ -503,18 +480,9 @@ export class Boss extends Base {
       glow(ctx, b2.x, b2.y, 80, '#ff6030')
       glow(ctx, b2.x2, b2.y2, 130, '#ff6030')
     }
-    if (this.dazed) for (let i = 0; i < 3; i++) {
-      const q = this.age * 4 + i * TAU / 3
-      star(ctx, this.x + Math.cos(q) * 100, y - 120 + Math.sin(q) * 24, 15)
-    }
   }
 }
 
-function star(ctx, x, y, r) {
-  const pts = []
-  for (let i = 0; i < 10; i++) { const a = i * TAU / 10, q = i % 2 ? r * 0.45 : r; pts.push(x + Math.cos(a) * q, y + Math.sin(a) * q) }
-  poly(ctx, pts, '#ffe14a', EDGE, 3)
-}
 function drawBomb(ctx) { // flies pointing +x
   poly(ctx, [-30, -16, -14, -6, -14, 6, -30, 16], '#e8483f', EDGE, 3)
   ctx.fillStyle = '#2b3040'
@@ -525,7 +493,7 @@ function drawBomb(ctx) { // flies pointing +x
   glow(ctx, 0, 0, 40, '#ff5030', 0.6)
 }
 
-/** Slow homing rocket with a grin. Break it, or block just before it hits to send it back. */
+/** Slow homing rocket. Break it, or block just before it hits to send it back. */
 class Missile extends Minion {
   w = 34; h = 34
   hp = 8
@@ -536,7 +504,7 @@ class Missile extends Minion {
   color = '#ff8a3a'
   back = false
 
-  shapes() { return this.back ? [] : [{ x: this.x, y: this.y, r: 22 }] }
+  shapes() { return this.back ? [] : [oval(this.x + Math.cos(this.a) * 4, this.y + Math.sin(this.a) * 4, 32, 13, this.a)] }
   aimPoint() { return P(this.x, this.y) }
   update(dt) {
     let to
@@ -583,9 +551,8 @@ class Missile extends Minion {
     poly(ctx, [-28, -20, -10, -10, -10, 10, -28, 20], '#e8483f', EDGE, 3)
     box(ctx, -24, -11, 44, 22, 8, this.back ? '#7fd6ff' : mix('#d8dde6', '#ffffff', this.flash), EDGE, 4)
     poly(ctx, [18, -11, 36, 0, 18, 11], '#e8483f', EDGE, 3)
-    circle(ctx, 9, -3, 4, EDGE)
-    line(ctx, [2, -10, 14, -6], EDGE, 3)
-    line(ctx, [0, 5, 7, 7, 13, 4], EDGE, 2.5)
+    line(ctx, [8, -10, 8, 10], EDGE, 3)
+    circle(ctx, 30, 0, 4, '#ff3a28')
     ctx.restore()
   }
 }
@@ -638,7 +605,7 @@ class Soldier extends Minion {
     r.step(dt, this.x, this.y)
   }
   aimPoint() { return P(this.x, this.y - 50) }
-  shapes() { return [{ x: this.x, y: this.y - 18, x2: this.x, y2: this.y - 60, r: 18 }, { x: this.x, y: this.y - 80, r: 17, mult: 1.6, part: 'head' }] }
+  shapes() { return this.rig.shapes(1.6, 0.7) }
   draw(ctx) {
     if (this.chute) {
       const x = this.x, y = this.y - 175, s = Math.sin(this.age * 4) * 8
@@ -655,7 +622,8 @@ class Soldier extends Minion {
     ctx.strokeStyle = EDGE
     ctx.lineWidth = 3
     ctx.beginPath(); ctx.ellipse(h.x, h.y - 6, 16, 13, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke()
-    for (const s of [3, 10]) circle(ctx, h.x + (this.face || 1) * s - 1, h.y, 2.6, EDGE)
+    line(ctx, [h.x - (this.face || 1) * 2, h.y, h.x + (this.face || 1) * 13, h.y], EDGE, 8)
+    line(ctx, [h.x + (this.face || 1), h.y, h.x + (this.face || 1) * 11, h.y], '#ff3a28', 3) // visor
     if (this.wind > 0) { ctx.fillStyle = '#ff4030'; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('!', h.x, h.y - 28) }
   }
 }
@@ -695,7 +663,7 @@ export class Level extends BaseLevel {
         f.takeHit(12, 0, 0, f.x, f.y + 40)
         Sfx.play('boing')
         Fx.burst(f.x, f.y, '#ffd070', 16, { speed: 600, spread: 1.4 })
-        Fx.text(f.x, ROOF - 110, 'BOING!', '#ffd24a', 40)
+        Fx.text(f.x, ROOF - 110, 'JUMP', '#ffd24a', 40)
       }
       if (f.dead) continue
       // up and off to one side, so the way down ends on a roof
@@ -725,7 +693,7 @@ export class Level extends BaseLevel {
     }
     if (boss && !boss.hidden && !h.hit.has(boss) && boss.x > h.x && boss.x < h.x + h.w && boss.y + 100 > h.top && boss.y - 100 < h.bottom && boss.takeHit(60)) {
       h.hit.add(boss)
-      Fx.text(boss.x, boss.y - 130, 'BONK!', '#ffd24a', 70)
+      Fx.text(boss.x, boss.y - 130, 'IMPACT', '#ffd24a', 70)
       Fx.shake(18)
       Sfx.play('slam')
     }

@@ -59,7 +59,7 @@ for (const [id, w] of Object.entries(Weapons.DATA)) {
     played.clear()
     // players' side: hold attack until empty
     const { b, f, input, step } = await fight(id)
-    const d = w.kind === 'melee' ? (w.thrust ? 140 : 100) : id === 'flamethrower' ? 200 : 330
+    const d = w.kind === 'melee' ? (w.thrust ? w.reach : 100) : id === 'flamethrower' ? 200 : 330
     const x = b.aimPoint().x > 700 ? b.aimPoint().x - d : b.aimPoint().x + d
     const hp = b.hp
     f.god = true

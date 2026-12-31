@@ -10,7 +10,7 @@ import { Fx, FONT } from '../core/fx.js'
 import { Sfx } from '../audio.js'
 import { Weapons } from '../weapons.js'
 import { Rig, HEAD, NECK, HIP } from '../core/rig.js'
-import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, lerp, line, mix, norm, pick, poly, polar, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, lerp, lerpP, line, mix, norm, pick, poly, polar, slit, rnd, toward } from '../core/util.js'
 
 const FLOOR = 860, G = 2400, GOLD = '#ffd35a', EDGE = '#0c0c14', BIG = 2.6, SMALL = 1.5
 const GUNS = [ // [id, shots in a burst]
@@ -29,7 +29,7 @@ export class Boss extends Base {
   small = false
   crownOn = true
   crown = null      // the lost crown {x, y, vx, vy, rot}
-  band = false      // copying Big Stick
+  band = false      // copying the first boss
   orbit = []        // [{id, hot}]
   hand = null       // the giant hand of light {x, y, angle, a, s, point}
   beam = null       // {x, y, x2, warm}
@@ -40,11 +40,8 @@ export class Boss extends Base {
   rig = Object.assign(new Rig(), { k: BIG, width: 8, stiffness: 300, damping: 20 })
 
   get cy() { return this.y + this.bob }
-  aimPoint() { return P(this.x, this.cy - 40 * this.rig.k) }
-  shapes() {
-    const k = this.rig.k, y = this.cy
-    return [{ x: this.x, y: y - 42 * k, x2: this.x, y2: y - 66 * k, r: 14 * k }, { x: this.x, y: y - 84 * k, r: 17 * k, mult: 1.5, part: 'head' }, ...this.rig.limbShapes(7 * k, 0.7)]
-  }
+  aimPoint() { const p = this.rig.pos; return p.length ? lerpP(p[HIP], p[NECK], 0.5) : P(this.x, this.cy - 52 * this.rig.k) }
+  shapes() { return this.rig.shapes(1.5, 0.7) }
   say(words, secs = 1.6) { this.words = words; this.wordsT = secs }
 
   enter() {
@@ -60,7 +57,7 @@ export class Boss extends Base {
     Fx.ring(this.x, this.y - 130, 420, GOLD, 0.7)
     Fx.shake(14)
     Sfx.play('boss_roar', 1, 1.3)
-    this.say('BEHOLD... ME!', 1.4)
+    this.say('KNEEL BEFORE ME', 1.4)
     this.orbit = ['sword', 'rocket', 'bow', 'hammer', 'laser', 'spear'].map(id => ({ id, hot: 0 }))
     yield 0.9
     this.orbit = []
@@ -137,7 +134,7 @@ export class Boss extends Base {
     if (pose === 'chin') this.hands(26, -190, -60, -120)
     else if (pose === 'hips') this.hands(40, -105, -45, -105)
     else this.hands(75, -215, -50, -130)
-    if (Math.random() < 0.45) this.say(pick(['SO SHINY.', 'WORSHIP LATER.', 'I DREW THAT ARM.', 'ADMIRE ME.', 'IS MY HALO STRAIGHT?', 'YOU ARE A DOODLE.']))
+    if (Math.random() < 0.45) this.say(pick(['YOU ARE NOTHING', 'I MADE THAT ARM', 'YOUR TIME ENDS', 'PRAY']))
     yield [1.7, 1.45, 1.2][this.phase - 1]
     this.hands()
   }
@@ -180,7 +177,7 @@ export class Boss extends Base {
   *pillars() {
     this.look()
     this.hands(40, -310, -40, -310)
-    this.say('SMITE!', 0.9)
+    this.say('JUDGEMENT', 0.9)
     for (let n = 0; n < 1 + Math.min(this.phase, 2); n++) {
       const xs = Game.world.players().map(f => clamp(f.x + f.vx * 0.3, 150, 1770))
       const t = this.targetPos().x
@@ -250,7 +247,7 @@ export class Boss extends Base {
       Sfx.play('thunder')
       Fx.shake(16)
       Fx.ring(this.x, this.cy - 165, 330, '#fff6d0', 0.4)
-      this.say('CLAP.', 0.6)
+      this.say('BE CRUSHED', 0.6)
       Combat.hitCircle(this.x, FLOOR - 90, 185, 18, 1000, 'enemy')
       this.waves(this.x)
       yield 0.35
@@ -266,7 +263,7 @@ export class Boss extends Base {
   *copies() {
     this.look()
     this.hands(130, -130, -130, -130)
-    this.say('MORE ME!')
+    this.say('RISE')
     const left = 3 - Game.world.enemies.filter(e => e instanceof Copy).length
     for (let i = 0; i < Math.min(left, 2); i++) {
       const x = [520, 1400, 960][(i + Math.floor(rnd(3))) % 3]
@@ -280,10 +277,10 @@ export class Boss extends Base {
     yield 0.5
   }
 
-  /** Copied from Big Stick: up and down with a bang and waves. */
+  /** Copied from the first boss: up and down with a bang and waves. */
   *bigLeap() {
     this.band = true
-    this.say('I DO BIG STICK!')
+    this.say('THE POWER OF IRONFIST')
     this.hands(60, -90, -60, -90)
     for (let i = 0; i < 2; i++) {
       const x = clamp(this.targetPos().x, 300, 1620)
@@ -304,7 +301,7 @@ export class Boss extends Base {
   /** Copied from the gunship and the eye: a beam at floor height, then at ledge height. */
   *sweep() {
     const dir = this.targetPos().x < 960 ? -1 : 1, x0 = dir > 0 ? 170 : 1750
-    this.say('PEW. BUT HOLY.')
+    this.say('HOLY FIRE')
     yield* this.move(x0, 800, 0.6)
     this.face = dir
     for (const y of pick([[FLOOR - 40, 640], [640, FLOOR - 40]])) {
@@ -328,7 +325,7 @@ export class Boss extends Base {
 
   /** Copied from the yeti and the golem: things fall from the sky. */
   *meteors() {
-    this.say('RAIN! NOW!')
+    this.say('LET IT RAIN')
     yield* this.move(960, 560, 0.5)
     this.hands(110, -300, -110, -300)
     for (let i = 0; i < 9; i++) {
@@ -354,7 +351,7 @@ export class Boss extends Base {
     this.walk = 0
     this.hands()
     if (Math.random() < 0.3) {
-      this.say(pick(['STOP IT!', 'I AM STILL GOD!', 'RUDE!!', 'MY BEST CROWN!', 'HOLD STILL!', 'NO FAIR!']), 1)
+      this.say(pick(['ENOUGH', 'I AM STILL GOD', 'DIE', 'YOU WILL FALL']), 1)
       this.lean = 1
       Sfx.play('boss_hurt', 1, 1.8)
       yield 0.8
@@ -457,7 +454,7 @@ export class Boss extends Base {
     level.mood = phase - 1
     if (phase < 4) {
       yield* this.move(960, 640, 0.5)
-      this.say(phase === 2 ? 'ENOUGH! MY HOUSE, MY RULES!' : 'I MADE THEM ALL, YOU KNOW.', 1.8)
+      this.say(phase === 2 ? 'YOU DARE TO FIGHT ME?' : 'I MADE THEM ALL', 1.8)
       this.hands(160, -250, -160, -250)
       Sfx.play('boss_roar', 1, phase === 2 ? 1.2 : 0.9)
       for (let i = 0; i < 6; i++) {
@@ -472,7 +469,7 @@ export class Boss extends Base {
       return
     }
     for (const e of Game.world.enemies) if (e !== this) e.kill()
-    this.say('WAIT. WHAT IS THIS?', 1.1)
+    this.say('WHAT IS THIS?', 1.1)
     yield* this.move(960, 420, 0.5)
     this.hands(60, -300, -60, -300)
     for (let i = 0; i < 4; i++) {
@@ -495,7 +492,7 @@ export class Boss extends Base {
     for (let t = 0; t < 2 && !this.floor; t += 0.03) yield 0.03
     bang(this.x, this.y, 14)
     this.look()
-    this.say('MY... MY CROWN!!', 1.3)
+    this.say('MY CROWN...', 1.3)
     this.lean = 1
     yield 1.1
     this.lean = 0
@@ -510,33 +507,22 @@ export class Boss extends Base {
     this.rig.weapon = ''
     this.walk = this.vx = this.vy = 0
     this.small = false // no more falling
-    this.say('NO NO NO. NOT LIKE THIS.', 1.6)
+    this.say('IMPOSSIBLE...', 1.6)
     yield* this.move(clamp(this.x, 500, 1420), 620, 1)
     this.rig.handGoal = [P(-90, -110), P(90, -110)]
-    this.say('I DREW YOU!', 1.1)
-    for (let i = 0; i < 6; i++) {
+    this.say('I MADE YOU', 1.3)
+    for (let i = 0; i < 14; i++) { // light breaks out of him
+      const a = rnd(TAU), y = this.y - 100
       this.rig.push(rnd(-900, 900), rnd(-500, 100))
       Combat.explode(this.x + rnd(-110, 110), this.y - rnd(10, 160), 60, 0, 'player', GOLD)
-      yield 0.17
-    }
-    const p = this.pencil = { x: this.x + 900, y: -200 }
-    Sfx.play('whoosh', 1, 0.4)
-    yield* this.move(this.x, this.y - 90, 0.55, ease.out, p)
-    this.say('...IS THAT A PENCIL?', 1)
-    yield 0.8
-    for (let i = 0; i < 8; i++) { // rubbed out
-      yield* this.move(this.x + (i % 2 ? 75 : -75), this.y - 180 + i * 24, 0.13, ease.io, p)
-      this.rig.alpha = 1 - (i + 1) / 9
-      Fx.chunks(p.x, p.y, '#ff9ab0', 8, 350, 10)
-      Fx.smoke(p.x, p.y, '#ffffff', 3, 24, 150)
-      Sfx.play('swing', 1, 1.6)
+      Fx.line(this.x, y, this.x + Math.cos(a) * 1400, y + Math.sin(a) * 1400, i % 2 ? '#ffffff' : GOLD, rnd(8, 26), 0.3)
+      yield 0.17 - i * 0.006
     }
     this.hidden = true
-    Combat.explode(this.x, this.y - 100, 260, 0, 'player', GOLD)
+    Combat.explode(this.x, this.y - 100, 300, 0, 'player', GOLD)
     Fx.flash(this.x, this.y - 100, 700, '#ffffff', 0.5)
-    Fx.text(this.x, this.y - 200, 'ERASED', '#ff9ab0', 110)
     Sfx.play('thunder')
-    yield 1
+    yield 1.3
   }
 
   // ---- looks ----
@@ -576,7 +562,7 @@ export class Boss extends Base {
     const cape = [n.x + 8 * k * f, n.y + 2 * k, n.x - 8 * k * f, n.y + 2 * k,
       n.x - f * (28 * k + wave(1)), n.y + 32 * k * len, n.x - f * (48 * k + wave(2)), n.y + 66 * k * len + wave(3),
       hip.x - f * (26 * k + wave(3)), n.y + 58 * k * len, hip.x - f * (12 * k - wave(4)), n.y + 72 * k * len, hip.x + f * 6 * k, hip.y]
-    poly(ctx, cape, this.small ? '#7a2a5c' : '#8d2f8f', EDGE, 4)
+    poly(ctx, cape, this.small ? '#4a1420' : '#3d1848', EDGE, 4)
     line(ctx, cape.slice(4, 12), '#ffd35a', 1.6 * k)
     r.draw(ctx)
     ctx.globalAlpha = r.alpha
@@ -603,7 +589,6 @@ export class Boss extends Base {
       for (let i = 0; i < 8; i++) glow(ctx, b.x + f * (40 + i * 240), b.y, 100 * j, '#ff9a40', 0.6)
     }
     if (this.hand) drawHand(ctx, this.hand, this.age)
-    if (this.pencil) drawPencil(ctx, this.pencil.x, this.pencil.y)
     if (this.wordsT > 0) this.drawWords(ctx)
   }
 
@@ -611,13 +596,13 @@ export class Boss extends Base {
     ctx.font = `900 30px ${FONT}`
     ctx.textAlign = 'center'
     const w = ctx.measureText(this.words).width + 40, h = this.rig.pos[HEAD]
-    const x = clamp(h.x, w / 2 + 20, 1900 - w / 2), y = Math.max(40, h.y - this.rig.k * 24 - 62)
-    poly(ctx, [x - 14, y + 22, x + 14, y + 22, clamp(h.x, x - 40, x + 40), y + 46], '#ffffff', EDGE, 4)
-    box(ctx, x - w / 2, y - 27, w, 52, 18, '#ffffff', EDGE, 4)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(x - 12, y + 19, 24, 5)
-    ctx.fillStyle = '#2a1440'
-    ctx.fillText(this.words, x, y + 10)
+    const x = clamp(h.x, w / 2 + 20, 1900 - w / 2), y = Math.max(40, h.y - this.rig.k * 24 - 52)
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 9
+    ctx.strokeStyle = EDGE
+    ctx.strokeText(this.words, x, y)
+    ctx.fillStyle = '#ffe9a8'
+    ctx.fillText(this.words, x, y)
   }
 
   drawFace(ctx) {
@@ -625,28 +610,9 @@ export class Boss extends Base {
     ctx.save()
     ctx.translate(h.x, h.y)
     ctx.scale(s, s)
-    const t = this.targetPos(true), look = norm(t.x - h.x, t.y - h.y), blink = this._blink < 0
-    for (const e of [-1, 1]) {
-      const x = f * 9 + e * 12, y = -3
-      if (blink) line(ctx, [x - 8, y, x + 8, y], EDGE, 4)
-      else {
-        circle(ctx, x, y, 8.5, EDGE)
-        circle(ctx, x, y, 7, '#ffffff')
-        circle(ctx, x + look.x * 3.5, y + look.y * 3.5, mad ? 2.4 : 3.6, '#2a1440')
-        if (!mad) poly(ctx, [x - 9, y - 9, x + 9, y - 9, x + 9, y - 2, x - 9, y - 2], '#e8c675') // bored lids
-      }
-      // one brow up: he is better than you; both down: he is furious
-      if (mad) line(ctx, [x - 9 * e, y - 6, x + 9 * e, y - 16], EDGE, 6)
-      else line(ctx, [x - 9, y - (e === f ? 17 : 11), x + 9, y - (e === f ? 15 : 11)], EDGE, 5)
-    }
-    if (this.wordsT > 0 || mad) { // shouting
-      ctx.fillStyle = EDGE
-      ctx.beginPath(); ctx.ellipse(f * 10, 17, 9, 4 + 4 * Math.abs(Math.sin(this.age * 14)), 0, 0, TAU); ctx.fill()
-    } else line(ctx, [f * 1, 17, f * 11, 18, f * 22, 11], EDGE, 4) // smirk
-    if (this.band) {
-      line(ctx, [-35, -21, 35, -21], '#f4efe6', 11)
-      line(ctx, [-f * 35, -20, -f * 66, -8 + Math.sin(this.age * 7) * 7, -f * 92, -2], '#f4efe6', 8)
-    }
+    for (const e of [-1, 1]) slit(ctx, f * 9 + e * 14, 0, 14, e, mad ? '#ff3a28' : '#ff9d1e')
+    line(ctx, [f * 1, 20, f * 11, 18, f * 22, 20], EDGE, 4)
+    if (mad) for (const [a, b, c, d] of [[-24, -26, -12, -10], [-12, -10, -20, 6], [20, -30, 12, -18]]) line(ctx, [a, b, c, d], '#ffdf80', 3) // light in the cracks
     ctx.restore()
     if (this.crownOn) drawCrown(ctx, h.x, h.y - 15 * this.rig.k + Math.sin(this.age * 3) * 3, f * 0.12, 1.25)
   }
@@ -658,7 +624,7 @@ class Copy extends Minion {
     super(x, y, { hp: 30, w: 34, h: 100, contact: 8, color: GOLD, life: 16 })
     this.rig = Object.assign(new Rig(), { k: 1.05, width: 8, color: '#fff0b8' })
   }
-  shapes() { return [{ x: this.x, y: this.y - 24, x2: this.x, y2: this.y - 62, r: 20 }, { x: this.x, y: this.y - 82, r: 18, mult: 1.6, part: 'head' }] }
+  shapes() { return this.rig.shapes(1.6, 0.7) }
   update(dt) {
     const p = Game.world.players().sort((a, b) => dist(a, this) - dist(b, this))[0]
     const dir = p ? Math.sign(p.x - this.x) || 1 : 1
@@ -672,9 +638,7 @@ class Copy extends Minion {
     this.rig.draw(ctx)
     const h = this.rig.pos[HEAD]
     if (!h) return
-    for (const e of [-6, 8]) circle(ctx, h.x + e, h.y - 1, 2.6, EDGE)
-    line(ctx, [h.x - 5, h.y + 9, h.x + 1, h.y + 6, h.x + 7, h.y + 9], EDGE, 2.5) // sad mouth
-    drawCrown(ctx, h.x + 5, h.y - 16, 0.3, 0.5, '#d8d0c0') // a paper crown
+    for (const s of [-1, 1]) slit(ctx, h.x + s * 6, h.y, 5, s, '#ff3a28')
   }
 }
 
@@ -702,15 +666,15 @@ function bolt(x, dmg = 22) {
   if (dmg) Combat.hitLine(x, -200, x, end - 10, 80, dmg, 700, 'enemy', P(x, end + 40))
 }
 
-function drawCrown(ctx, x, y, rot, s, color = GOLD) {
+function drawCrown(ctx, x, y, rot, s) {
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
   ctx.scale(s, s)
-  if (color === GOLD) glow(ctx, 0, -12, 56, '#ffe070', 0.8)
-  poly(ctx, [-26, 6, -30, -24, -14, -10, 0, -34, 14, -10, 30, -24, 26, 6], color, EDGE, 4)
+  glow(ctx, 0, -12, 56, '#ffe070', 0.8)
+  poly(ctx, [-26, 6, -30, -24, -14, -10, 0, -34, 14, -10, 30, -24, 26, 6], GOLD, EDGE, 4)
   for (const [px, py] of [[-30, -24], [0, -34], [30, -24]]) { circle(ctx, px, py, 5.5, EDGE); circle(ctx, px, py, 3.5, '#fff6d0') }
-  circle(ctx, 0, -4, 5, color === GOLD ? '#ff3f70' : '#9a9080')
+  circle(ctx, 0, -4, 5, '#c01830')
   ctx.restore()
 }
 function drawHand(ctx, h, age) {
@@ -734,19 +698,6 @@ function drawHand(ctx, h, age) {
   circle(ctx, -18, 4, 22, '#ffffff')
   ctx.restore()
   ctx.globalAlpha = 1
-}
-function drawPencil(ctx, x, y) { // eraser end at x, y
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(-0.75)
-  poly(ctx, [0, -52, 70, -52, 70, 52, 0, 52, -18, 30, -18, -30], '#ff8aa8', EDGE, 6)
-  poly(ctx, [70, -56, 130, -56, 130, 56, 70, 56], '#c9d2e0', EDGE, 6)
-  for (const i of [86, 104]) line(ctx, [i, -54, i, 54], '#8d96aa', 7)
-  poly(ctx, [130, -52, 620, -52, 620, 52, 130, 52], '#ffc83a', EDGE, 6)
-  poly(ctx, [130, -18, 620, -18, 620, 18, 130, 18], '#ffdf7a')
-  poly(ctx, [620, -52, 740, 0, 620, 52], '#f0c89a', EDGE, 6)
-  poly(ctx, [706, -14, 740, 0, 706, 14], '#2a2a34')
-  ctx.restore()
 }
 function drawWave(ctx, s) {
   const d = Math.sign(s.vx), h = 48 + 10 * Math.sin(s.age * 40)

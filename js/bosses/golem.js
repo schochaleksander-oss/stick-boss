@@ -1,4 +1,4 @@
-// HOT ROCK: floating rocks around a lava core, over a lava lake. Rock is armour, the glowing core takes damage.
+// MAGMA TITAN: floating rocks around a lava core, over a lava lake. Rock is armour, the glowing core takes damage.
 // Flying fist, double slam, lava fountains, sweeping beam, meteors; in phase 3 the armour bursts off.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
@@ -7,7 +7,7 @@ import { Combat } from '../core/combat.js'
 import { Shot } from '../core/shot.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { P, TAU, alpha, box, circle, clamp, ease, glow, lerp, line, mix, pick, poly, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, ease, glow, lerp, line, mix, oval, pick, poly, slit, rnd, toward } from '../core/util.js'
 
 const FLOOR = 880, LAVA = 992, EDGE = '#0c0c14'
 const ROCK = '#4a3540', LIT = '#6e5058', HOT = '#ff7a1f', YELLOW = '#ffd24a'
@@ -23,7 +23,7 @@ const PARTS = [
 ]
 
 export class Boss extends Base {
-  maxHp = 1900
+  maxHp = 1500
   x = 960; y = 700   // the core
   home = 700         // height it floats at
   drift = 0          // x speed
@@ -40,9 +40,9 @@ export class Boss extends Base {
 
   aimPoint() { return P(this.x, this.y) }
   shapes() {
-    const s = [{ x: this.x, y: this.y, r: this.phase === 3 ? 66 : 56, mult: this.slump ? 1.4 : 1, part: this.slump ? 'weak' : 'body' }]
-    for (const p of this.parts) if (!p.gone) s.push({ x: this.x + p.x, y: this.y + p.y, r: Math.min(p.rx, p.ry + 8), mult: p.id === 'head' && this.phase === 3 ? 0.6 : p.mult })
-    for (const f of this.fists) s.push({ x: f.x, y: f.y, r: 50, mult: 0 })
+    const s = [{ x: this.x, y: this.y, r: this.phase === 3 ? 72 : 60, mult: this.slump ? 1.4 : 1, part: this.slump ? 'weak' : 'body' }]
+    for (const p of this.parts) if (!p.gone) s.push({ ...oval(this.x + p.x + p.ox, this.y + p.y + p.oy + (p.id === 'head' && this.slump ? 22 : 0), p.rx, p.ry), mult: p.id === 'head' && this.phase === 3 ? 0.6 : p.mult })
+    for (const f of this.fists) s.push({ ...oval(f.x, f.y, 57, 51), mult: 0 })
     return s
   }
 
@@ -276,7 +276,7 @@ export class Boss extends Base {
     Sfx.play('boss_roar', 1, phase === 3 ? 0.9 : 0.65)
     Fx.shake(24)
     Fx.ring(this.x, this.y, 560, HOT, 0.6)
-    Fx.text(this.x, this.y - 270, phase === 2 ? 'THE GROUND MOVES' : 'MELTDOWN!', YELLOW, 64)
+    Fx.text(this.x, this.y - 270, phase === 2 ? 'THE GROUND MOVES' : 'MELTDOWN', YELLOW, 64)
     yield* this.over(0.7, () => { this.flash = Math.random() * 0.6; Fx.shake(8) })
     if (phase === 2) {
       Game.world.level.restless = true
@@ -320,7 +320,6 @@ export class Boss extends Base {
       h.y += h.vy * Game.dt
       if (h.y > FLOOR - 52) { h.y = FLOOR - 52; if (h.vy > 300) { Sfx.play('slam', 0.6); Fx.shake(10) } h.vy *= -0.35 }
     })
-    Fx.text(this.head.x, this.head.y - 100, '...ow.', '#ffffff', 46)
     Sfx.play('boing', 1, 0.7)
     yield 0.9
   }
@@ -372,16 +371,10 @@ export class Boss extends Base {
       poly(ctx, [mx - 34, my - 8, mx - 16, my - 2, mx, my - 10, mx + 17, my - 2, mx + 34, my - 9, mx + 22, my + 16, mx, my + 22, mx - 24, my + 15], HOT, EDGE, 4)
       glow(ctx, mx, my + 6, 55, YELLOW, 0.8)
       for (const s of [-1, 1]) poly(ctx, [mx + s * 22, my - 4, mx + s * 8, my - 5, mx + s * 15, my + 8], LIT, EDGE, 2)
-    } else line(ctx, dead ? [mx - 16, my + 6, mx - 5, my + 2, mx + 5, my + 8, mx + 16, my + 3] : [mx - 28, my + 9, mx - 15, my - 1, mx + 3, my + 3, mx + 17, my - 2, mx + 29, my + 10], EDGE, 6)
+    } else line(ctx, dead ? [mx - 16, my + 6, mx - 5, my + 2, mx + 5, my + 8, mx + 16, my + 3] : [mx - 28, my + 1, mx - 15, my + 6, mx, my, mx + 15, my + 6, mx + 28, my + 1], EDGE, 6)
     for (const s of [-1, 1]) {
       const ex = x + dx * 9 + s * 25, ey = y - 3 + dy * 3
-      circle(ctx, ex, ey, 14, EDGE)
-      if (this._blink < 0) line(ctx, [ex - 11, ey + 2, ex + 11, ey + 2], HOT, 4)
-      else {
-        if (!dead) glow(ctx, ex, ey, 34, HOT)
-        circle(ctx, ex, ey, 10, dead ? '#e8e0d8' : YELLOW)
-        circle(ctx, ex + dx * 4, ey + dy * 4, dead ? 3 : 4.5, EDGE)
-      }
+      slit(ctx, ex + dx * 3, ey + 2, 17, s, this._blink < 0 ? HOT : YELLOW, dead ? 0 : 1)
       const tilt = dead ? -8 : 6 + this.phase * 3 // heavy brows
       poly(ctx, [ex + s * 22, ey - 24 - tilt * 0.5, ex - s * 20, ey - 24 + tilt, ex - s * 18, ey - 9 + tilt, ex + s * 20, ey - 11 - tilt * 0.4], LIT, EDGE, 4)
     }

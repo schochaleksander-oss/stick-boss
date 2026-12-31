@@ -1,4 +1,4 @@
-// KING NOODLE: a huge snake with a crown in a jungle temple. Lives in the holes, lunges, spits, slaps with his tail;
+// BASILISK: a huge horned snake in a jungle temple. Lives in the holes, lunges, spits, slaps with his tail;
 // phase 2 adds poison puddles and chains of dives, phase 3 bites pillars down and zigzags through everything.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
@@ -7,7 +7,7 @@ import { Combat } from '../core/combat.js'
 import { Shot } from '../core/shot.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, line, mix, norm, pick, poly, polar, rnd, toward, wrap } from '../core/util.js'
+import { P, TAU, box, circle, clamp, dist, ease, glow, line, mix, norm, pick, poly, polar, rnd, toward, wrap } from '../core/util.js'
 
 const FLOOR = 860, HOLES = [520, 960, 1400], WALLY = 560, N = 22, GAP = 34
 const EDGE = '#0c0c14', VENOM = '#b6ff3a'
@@ -24,10 +24,9 @@ export class Boss extends Base {
   tail = null              // {x, a, bend, grow}
   puddles = []
   popped = 0               // segments blown off in the death show
-  crown = 0                // 0 = on the head, > 0 = height above it
   _hiss = 1
 
-  enter() { this.place(960, FLOOR + 100, 0, -1); this.crown = 900 }
+  enter() { this.place(960, FLOOR + 100, 0, -1) }
 
   /** Head at x, y; the body lies straight behind it, against dx, dy. */
   place(x, y, dx, dy) {
@@ -66,9 +65,9 @@ export class Boss extends Base {
   aimPoint() { return P(clamp(this.x, 200, 1720), clamp(this.y, 250, FLOOR - 40)) }
   shapes() {
     const out = []
-    if (seen(this)) out.push({ x: this.x, y: this.y, r: 56, mult: 1.5, part: 'head', contact: this.biting ? 20 : 0 })
-    for (let i = 2; i < N - this.popped; i += 2) if (seen(this.segs[i])) out.push({ x: this.segs[i].x, y: this.segs[i].y, r: radius(i) })
-    for (const p of this.tailPoints()) if (p.r > 20 && seen(p)) out.push({ x: p.x, y: p.y, r: p.r, mult: 0.7, part: 'tail' })
+    if (seen(this)) out.push({ x: this.x, y: this.y, x2: this.x + Math.cos(this.ang) * 52, y2: this.y + Math.sin(this.ang) * 52, r: 48, mult: 1.5, part: 'head', contact: this.biting ? 20 : 0 })
+    for (let i = 1; i < N - this.popped; i++) if (seen(this.segs[i])) out.push({ x: this.segs[i].x, y: this.segs[i].y, r: radius(i) })
+    for (const p of this.tailPoints()) if (seen(p)) out.push({ x: p.x, y: p.y, r: p.r, mult: 0.7, part: 'tail' })
     return out
   }
   tailPoints() {
@@ -161,10 +160,8 @@ export class Boss extends Base {
     yield* this.rumble(HOLES[0], 0.25)
     yield* this.rumble(HOLES[2], 0.25)
     yield* this.emerge(960, 300, 0.2)
-    // the crown is late
-    yield* this.over(0.4, t => { this.crown = 900 * (1 - t) }, ease.in)
-    Sfx.play('tink', 1, 0.6)
-    Fx.text(this.x, this.y - 150, 'BOW.', '#ffe35a', 54)
+    yield 0.4
+    Fx.text(this.x, this.y - 150, 'KNEEL', '#ffe35a', 54)
     this.mouth = 1
     Sfx.play('boss_roar')
     Fx.shake(16)
@@ -333,7 +330,7 @@ export class Boss extends Base {
     level.breakPillar(p)
     Fx.hitstop(0.1)
     Fx.shake(28)
-    Fx.text(p.x, p.y - 40, 'CHOMP', VENOM, 66)
+    Fx.text(p.x, p.y - 40, 'BITTEN', VENOM, 66)
     for (let i = -2; i <= 2; i++) {
       const x = p.x + i * 75
       Fx.warnCircle(x, FLOOR, 46, 0.8)
@@ -374,7 +371,6 @@ export class Boss extends Base {
     this.biting = this.dazed = this.heading = false
     this.mouth = 0
     this.tail = null
-    this.crown = 0
   }
   *phaseIn(phase) {
     yield* this.burrow()
@@ -384,7 +380,7 @@ export class Boss extends Base {
     yield* super.phaseIn(phase)
     // sheds his skin
     for (let i = 1; i < N; i += 2) if (seen(this.segs[i])) Fx.chunks(this.segs[i].x, this.segs[i].y, this.color, 6, 560, 16)
-    Fx.text(this.x, this.y - 130, phase === 2 ? 'VENOM!' : 'ROYAL RAGE!', '#ffe35a', 56)
+    Fx.text(this.x, this.y - 130, phase === 2 ? 'VENOM' : 'NO ESCAPE', '#ffe35a', 56)
     yield 0.4
     this.mouth = 0
   }
@@ -407,7 +403,6 @@ export class Boss extends Base {
       yield 0.07
     }
     this.popped = N - 1
-    Fx.text(this.x, this.y - 100, 'my... crown...', '#ffe35a', 40)
     this.heading = true
     yield* this.move(this.x, FLOOR - 40, 0.45, ease.in)
     Sfx.play('slam')
@@ -422,14 +417,14 @@ export class Boss extends Base {
 
   // ---- looks ----
   get skin() {
-    let c = [this.color, '#9fce2c', '#d8902a'][this.phase - 1]
+    const c = ['#3f8a35', '#6f8a24', '#a8501f'][this.phase - 1]
     return mix(c, '#ffffff', this.flash * 0.8)
   }
   drawBody(ctx, x, y, r, i) {
     const c = this.skin
     circle(ctx, x, y, r + 4, EDGE)
     circle(ctx, x, y, r, i % 3 === 2 ? mix(c, '#14502a', 0.45) : c)
-    circle(ctx, x, y + r * 0.35, r * 0.55, mix(c, '#fff3a8', 0.6))
+    circle(ctx, x, y + r * 0.35, r * 0.55, mix(c, '#e8dca0', 0.4))
     circle(ctx, x - r * 0.3, y - r * 0.4, r * 0.24, mix(c, '#ffffff', 0.3))
   }
   draw(ctx) {
@@ -462,7 +457,7 @@ export class Boss extends Base {
     ctx.save()
     ctx.rotate(jaw)
     if (open > 0.05) poly(ctx, [-20, 8, 66, 8, 40, 30, -10, 34], '#8a1230')
-    poly(ctx, [-28, 12, 72, 12, 56, 34, 10, 46, -24, 36], mix(c, '#fff3a8', 0.55), EDGE, 5)
+    poly(ctx, [-28, 12, 72, 12, 56, 34, 10, 46, -24, 36], mix(c, '#e8dca0', 0.4), EDGE, 5)
     ctx.restore()
     // tongue
     const flick = this._hiss < 0.45 || open > 0.5 ? Math.abs(Math.sin(this.age * 22)) : 0
@@ -471,53 +466,36 @@ export class Boss extends Base {
       line(ctx, [50, 14 + open * 14, l, 18 + open * 26], '#ff3f6a', 8)
       line(ctx, [l + 24, 8 + open * 26, l, 18 + open * 26, l + 24, 30 + open * 26], '#ff3f6a', 6)
     }
+    // horns, behind the skull
+    for (const [x, y, l] of [[-22, -40, 1], [4, -50, 0.75]]) poly(ctx, [x + 12, y - 4, x - 22 * l, y - 32 * l, x - 66 * l, y - 38 * l, x - 34 * l, y - 12 * l, x - 14, y + 8], '#cfc3a0', EDGE, 4)
     // skull
     ctx.save()
     ctx.rotate(-jaw * 0.45)
+    if (open > 0.15) for (const [x, l] of [[32, 26], [58, 44]]) poly(ctx, [x - 8, 12, x + 8, 12, x - 4, 15 + l * open], '#efe8d0', EDGE, 2)
     ctx.beginPath()
     ctx.moveTo(-42, -10)
-    ctx.bezierCurveTo(-40, -66, 30, -62, 52, -30)
-    ctx.bezierCurveTo(90, -20, 94, 14, 70, 16)
+    ctx.bezierCurveTo(-42, -58, 14, -62, 46, -36)
+    ctx.bezierCurveTo(88, -26, 96, 10, 72, 16)
     ctx.lineTo(-30, 22)
     ctx.closePath()
     ctx.fillStyle = c; ctx.fill()
     ctx.strokeStyle = EDGE; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke()
-    circle(ctx, 70, -8, 4, EDGE) // nostril
-    if (open > 0.15) for (const x of [34, 58]) poly(ctx, [x - 7, 15, x + 7, 15, x + 1, 15 + 28 * open], '#fffbe8', EDGE, 2)
-    else line(ctx, [8, 13, 36, 19, 66, 10], EDGE, 4) // smug mouth
-    circle(ctx, 16, 2, 9, alpha('#ff7a9a', 0.5)) // cheek
-    // eyes
-    const a = Math.atan2(t.y - this.y, t.x - this.x) - this.ang
-    const look = polar(a * flip, 5)
-    const blink = this.age % 3.7 < 0.13
-    for (const [x, y, r] of [[-6, -34, 15], [28, -32, 18]]) {
-      if (this.phase === 3) glow(ctx, x, y, 40, '#ffd040')
-      circle(ctx, x, y, r + 3, EDGE)
-      circle(ctx, x, y, r, this.phase === 3 ? '#fff0a0' : '#ffffff')
-      if (this.dazed) {
-        if (this.dead) { line(ctx, [x - 8, y - 8, x + 8, y + 8], EDGE, 5); line(ctx, [x + 8, y - 8, x - 8, y + 8], EDGE, 5) }
-        else { const s = polar(this.age * 12 + x, 6); circle(ctx, x + s.x, y + s.y, 5, EDGE) }
-      } else if (blink) box(ctx, x - r, y - r, r * 2, r * 2, r, c)
-      else {
-        ctx.fillStyle = '#10240c'
-        ctx.beginPath(); ctx.ellipse(x + look.x, y + look.y, 4.5, 8.5, 0, 0, TAU); ctx.fill()
-        circle(ctx, x + look.x + 2, y + look.y - 3, 2, '#ffffff')
-      }
+    const dark = mix(c, '#0c140c', 0.45)
+    for (const [x, y] of [[-26, -6], [-12, 6], [-8, -14], [-28, -24]]) poly(ctx, [x - 7, y, x, y - 6, x + 7, y, x, y + 6], dark) // scales
+    line(ctx, [72, -12, 78, -7], EDGE, 5) // nostril
+    if (open <= 0.15) {
+      line(ctx, [-14, 14, 20, 11, 50, 13, 78, 6], EDGE, 4)
+      for (const x of [44, 62]) poly(ctx, [x - 5, 11, x + 5, 10, x - 1, 27], '#efe8d0', EDGE, 2)
     }
-    const angry = [2, 7, 11][this.phase - 1]
-    if (!this.dazed) line(ctx, [-22, -56 - 4, 2, -52 + angry], EDGE, 7)
-    if (!this.dazed) line(ctx, [14, -52 + angry, 46, -58 - 2], EDGE, 7)
-    // the crown, always a bit crooked
-    if (!(this.dead && this.popped >= N - 1)) {
-      ctx.save()
-      ctx.translate(-20, -58 - this.crown)
-      ctx.rotate(-0.28 + Math.sin(this.age * 2.1) * 0.05)
-      glow(ctx, 0, -14, 55, '#ffd23a', 0.5)
-      poly(ctx, [-30, 8, -36, -34, -16, -15, 0, -44, 16, -15, 36, -34, 30, 8], '#ffd23a', EDGE, 4)
-      for (const [x, y] of [[-36, -34], [0, -44], [36, -34]]) circle(ctx, x, y, 6, '#fff0a0')
-      circle(ctx, 0, -4, 6, '#ff3f5e')
-      ctx.restore()
+    const glare = ['#ffd040', '#e8ff40', '#ff4020'][this.phase - 1]
+    poly(ctx, [2, -22, 44, -16, 34, -4, 14, -4], EDGE)
+    if (!this.dead) {
+      const a = Math.atan2(t.y - this.y, t.x - this.x) - this.ang, look = polar(a * flip, 3)
+      glow(ctx, 25, -14, 40, glare, this.dazed ? 0.3 : 0.9)
+      poly(ctx, [8, -19, 40, -14, 32, -7, 16, -7], this.dazed ? mix(glare, '#0c0c14', 0.5) : glare)
+      line(ctx, [24 + look.x, -17, 24 + look.x, -7], EDGE, 4)
     }
+    poly(ctx, [-8, -36, 20, -38, 52, -20, 46, -12, 2, -21], dark, EDGE, 4) // brow bone
     ctx.restore()
     ctx.restore()
   }

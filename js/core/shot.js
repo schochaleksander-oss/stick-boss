@@ -56,7 +56,8 @@ export class Shot {
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt
     const wall = this.walls ? w.ray(this.x, this.y, nx, ny) : null
     const ex = wall ? wall.x : nx, ey = wall ? wall.y : ny
-    for (const h of Combat.find(this.x, this.y, ex, ey, this.r, this.team, this.walls)) {
+    const x0 = this.x, y0 = this.y
+    for (const h of Combat.find(x0, y0, ex, ey, this.r, this.team, this.walls)) {
       const t = h.target
       if (this._done.has(t)) continue
       if (t instanceof Fighter && this.reflect && t.parrying(this.x, this.y)) {
@@ -64,12 +65,11 @@ export class Shot {
         return this.turnBack(t.input.aim)
       }
       this._done.add(t)
-      this.x = ex
-      this.y = ey
+      const hx = this.x = x0 + (ex - x0) * h.t, hy = this.y = y0 + (ey - y0) * h.t
       const d = norm(this.vx, this.vy)
-      if (!this.explode) Combat.hurt(h, this.dmg, d.x * this.knock, d.y * this.knock, ex - d.x * 30, ey - d.y * 30)
+      if (!this.explode) Combat.hurt(h, this.dmg, d.x * this.knock, d.y * this.knock, hx - d.x * 30, hy - d.y * 30)
       this.onHit?.(t, this)
-      Fx.burst(ex, ey, this.color, 6, { speed: 320, dir: Math.atan2(-d.y, -d.x), spread: 0.9, life: 0.3 })
+      Fx.burst(hx, hy, this.color, 6, { speed: 320, dir: Math.atan2(-d.y, -d.x), spread: 0.9, life: 0.3 })
       if (this.pierce-- > 0) continue
       return this.end()
     }

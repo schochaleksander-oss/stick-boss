@@ -1,4 +1,4 @@
-// MAMA LONGLEGS: a big spider with eight walking legs in a moonlit attic. Stabs, webs, drops, eggs;
+// THE WIDOW: a big spider with eight walking legs in a moonlit attic. Stabs, webs, drops, eggs;
 // phase 2 strings web lines, phase 3 is angry: swings on her thread and rains legs.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
@@ -8,7 +8,7 @@ import { Combat } from '../core/combat.js'
 import { Shot } from '../core/shot.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, lerp, line, mix, norm, pick, poly, polar, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, dist, ease, glow, lerp, line, mix, norm, oval, pick, poly, polar, slit, rnd, toward } from '../core/util.js'
 
 const FLOOR = 880, CEIL = 130, LEFT = 120, RIGHT = 1800, HIGH = 140 // HIGH = body above its surface
 const EDGE = '#0c0c14', SILK = '#e8ecff'
@@ -22,7 +22,7 @@ export class Boss extends Base {
   face = -1
   thread = null   // anchor point while she hangs
   biting = 0      // damage on touch
-  mouth = 0; curl = 0; bow = true
+  mouth = 0; curl = 0
   legs = []
   goals = []      // per leg: a point it goes to instead of walking
 
@@ -33,14 +33,15 @@ export class Boss extends Base {
   shapes() {
     const a = this.abdomen()
     return [
-      { x: this.x, y: this.y, r: 56, mult: 1.6, part: 'head', contact: this.biting },
-      { x: a.x, y: a.y, r: 74, contact: this.biting },
-      ...[1, 5, 0, 4].flatMap(i => { // the near legs
-        const { hip, knee } = this.joints(i), l = this.legs[i]
-        return [{ x: hip.x, y: hip.y, x2: knee.x, y2: knee.y, r: 10, mult: 0.7, part: 'leg' }, { x: knee.x, y: knee.y, x2: l.x, y2: l.y, r: 10, mult: 0.7, part: 'leg' }]
+      { x: this.x, y: this.y, r: 60, mult: 1.6, part: 'head', contact: this.biting },
+      { ...oval(a.x, a.y, 92, 78, this.tilt), contact: this.biting },
+      ...this.legs.flatMap((l, i) => {
+        const { hip, knee } = this.joints(i)
+        return [{ x: hip.x, y: hip.y, x2: knee.x, y2: knee.y, r: 11, mult: 0.7, part: 'leg' }, { x: knee.x, y: knee.y, x2: l.x, y2: l.y, r: 11, mult: 0.7, part: 'leg' }]
       }),
     ]
   }
+  get tilt() { return this.surf === 'floor' || this.surf === 'ceil' ? this.face * 0.2 : 0 }
   abdomen() {
     if (this.surf === 'air') return P(this.x, this.y - 86)
     if (this.surf === 'left' || this.surf === 'right') return P(this.x + NORMAL[this.surf].x * 14, this.y + 90)
@@ -119,7 +120,7 @@ export class Boss extends Base {
     this.thread = P(960, CEIL)
     this.y = -200
     yield* this.move(960, 420, 1.0, ease.out)
-    Fx.text(this.x + 150, this.y - 60, 'YOO-HOO!', SILK, 46)
+    Fx.text(this.x + 150, this.y - 60, 'I SMELL FEAR', SILK, 46)
     this.goals[7] = P(this.x + 190, this.y - 110) // waves
     for (let i = 0; i < 4; i++) { this.goals[7] = P(this.x + 190 + (i % 2) * 60, this.y - 110); yield 0.12 }
     this.goals[7] = null
@@ -238,7 +239,7 @@ export class Boss extends Base {
       new Egg(a.x, a.y + 40, { vx: -this.face * rnd(60, 420) * (i % 2 ? -1 : 1), vy: rnd(-700, -450) }).add()
       yield 0.25
     }
-    Fx.text(this.x, this.y - 130, pick(['MEET THE KIDS', 'SAY HELLO', 'DINNER, DARLINGS']), SILK, 36)
+    Fx.text(this.x, this.y - 130, 'FEED, MY BROOD', SILK, 36)
     this.mouth = 0
     yield 0.4
   }
@@ -320,7 +321,7 @@ export class Boss extends Base {
     this.goals[0] = P(this.x - 260, this.y - 230)
     this.goals[4] = P(this.x + 260, this.y - 230)
     yield* super.phaseIn(phase)
-    Fx.text(this.x, this.y - 160, phase === 2 ? 'WIPE YOUR FEET!' : "MAMA'S MAD!", '#ff8ad8', 54)
+    Fx.text(this.x, this.y - 160, phase === 2 ? 'THE WEB CLOSES' : 'NOTHING LEAVES', '#ff8ad8', 54)
     for (let i = 0; i < 3; i++) { this.y -= 40; yield 0.1; this.y += 40; this.thud(14); yield 0.1 }
     this.goals = []
     this.mouth = 0
@@ -336,21 +337,17 @@ export class Boss extends Base {
       Combat.explode(this.x + rnd(-120, 120), this.y + rnd(-80, 80), 55, 0, 'player', this.color)
       yield 0.11
     }
-    this.bow = false
-    Fx.chunks(this.x, this.y - 80, '#ff5aa8', 12, 700, 20)
-    Fx.text(this.x, this.y - 150, 'call... your mother...', SILK, 36)
     yield* this.over(0.5, t => { this.curl = t })
     yield* this.move(x, FLOOR - 70, 0.35, ease.in)
     this.thud(22)
     yield 0.8
     Combat.explode(this.x, this.y, 240, 0, 'player', this.color)
-    for (let i = 0; i < 14; i++) Fx.text(this.x + rnd(-200, 200), this.y + rnd(-90, 60), '*', SILK, 30)
     this.hidden = true
     yield 0.8
   }
 
   // ---- looks ----
-  get skin() { return mix(this.phase === 3 ? mix(this.color, '#e0306a', 0.45 + 0.25 * Math.sin(this.age * 9)) : this.color, '#ffffff', this.flash * 0.8) }
+  get skin() { return mix(this.phase === 3 ? mix('#43305c', '#a01838', 0.45 + 0.25 * Math.sin(this.age * 9)) : '#43305c', '#ffffff', this.flash * 0.8) }
   joints(i) {
     const l = this.legs[i], n = NORMAL[this.surf], s = l.side
     const hip = P(this.x + s * 26 + -this.face * 22, this.y + 4), d = dist(hip, l)
@@ -382,57 +379,38 @@ export class Boss extends Base {
     glow(ctx, this.x, this.y, 230, this.color, 0.22)
     const back = mix(c, '#140a28', 0.42)
     for (const i of [3, 7, 2, 6]) this.drawLeg(ctx, i, back)
-    // abdomen with a skull-ish heart
+    // abdomen with the red hourglass
     const rx = 90 + breathe * 3, ry = 76 - breathe * 2
     ctx.fillStyle = mix(c, '#140a28', 0.2)
     ctx.strokeStyle = EDGE; ctx.lineWidth = 5
-    ctx.beginPath(); ctx.ellipse(a.x, a.y, rx, ry, this.surf === 'floor' || this.surf === 'ceil' ? this.face * 0.2 : 0, 0, TAU); ctx.fill(); ctx.stroke()
-    circle(ctx, a.x - 34, a.y - 36, 17, alpha('#ffffff', 0.18))
-    poly(ctx, [a.x, a.y + 30, a.x - 32, a.y - 6, a.x - 18, a.y - 26, a.x, a.y - 12, a.x + 18, a.y - 26, a.x + 32, a.y - 6], '#ff5aa8', EDGE, 4)
+    ctx.beginPath(); ctx.ellipse(a.x, a.y, rx, ry, this.tilt, 0, TAU); ctx.fill(); ctx.stroke()
+    circle(ctx, a.x - 34, a.y - 36, 17, alpha('#ffffff', 0.1))
+    glow(ctx, a.x, a.y, 70, '#ff2030', 0.45)
+    poly(ctx, [a.x - 25, a.y - 40, a.x + 25, a.y - 40, a.x + 6, a.y, a.x + 25, a.y + 40, a.x - 25, a.y + 40, a.x - 6, a.y], '#d81e2c', EDGE, 4)
     for (const i of [1, 5, 0, 4]) if (!this.goals[i]) this.drawLeg(ctx, i, c)
     this.drawHead(ctx, c, t, breathe)
     for (const i of [1, 5, 0, 4, 7]) if (this.goals[i]) this.drawLeg(ctx, i, mix(c, '#ffffff', 0.2))
   }
   drawHead(ctx, c, t, breathe) {
-    const { x } = this, y = this.y + breathe * 3, f = this.face, angry = this.phase - 1
+    const { x } = this, y = this.y + breathe * 3, f = this.face, cx = x + f * 12, red = this.phase === 3 ? '#ff5a30' : '#ff2438'
+    const chew = Math.sin(this.age * 6) * 3 + this.mouth * 14, look = norm(t.x - x, t.y - y), dark = mix(c, '#0c0814', 0.45)
     circle(ctx, x, y, 63, EDGE)
     circle(ctx, x, y, 58, c)
-    // fangs
-    const chew = Math.sin(this.age * 6) * 3 + this.mouth * 12
-    if (this.mouth) { ctx.fillStyle = '#3a0c28'; ctx.beginPath(); ctx.ellipse(x + f * 12, y + 33, 24, 17, 0, 0, TAU); ctx.fill() }
-    else line(ctx, [x + f * 12 - 22, y + 31, x + f * 12, y + 38 - angry * 8, x + f * 12 + 22, y + 31], EDGE, 5) // lipstick smile
-    for (const s of [-1, 1]) {
-      const bx = x + f * 12 + s * (18 + chew * 0.5)
-      poly(ctx, [bx - 9, y + 38, bx + 9, y + 38, bx - s * 5, y + 66 + chew], '#fff6e8', EDGE, 3)
+    for (let i = -3; i <= 3; i++) line(ctx, [x + i * 15, y - 54 + i * i * 2.4, x + i * 19, y - 70 + i * i * 2.4], EDGE, 4) // bristles
+    if (this.mouth) { ctx.fillStyle = '#26060e'; ctx.beginPath(); ctx.ellipse(cx, y + 34, 24, 19, 0, 0, TAU); ctx.fill() }
+    for (const s of [-1, 1]) { // jaws with long fangs
+      const bx = cx + s * (17 + chew * 0.6)
+      poly(ctx, [bx - s * 11, y + 24, bx + s * 13, y + 20, bx + s * 15, y + 46, bx - s * 7, y + 50], dark, EDGE, 4)
+      poly(ctx, [bx - s * 5, y + 47, bx + s * 13, y + 44, bx + s * 6, y + 68, bx - s * 9, y + 86 + chew * 0.5], '#d8cdb4', EDGE, 3)
     }
-    // eight eyes: two big ones with lashes and six beads
-    const blink = this.age % 4.3 < 0.14, look = norm(t.x - x, t.y - y)
-    for (const [ex, ey] of [[-44, -18], [44, -18], [-28, -42], [28, -42], [-9, -48], [9, -48]]) {
-      circle(ctx, x + f * 8 + ex, y + ey, 8, EDGE)
-      circle(ctx, x + f * 8 + ex + look.x * 2, y + ey + look.y * 2, 3.5, this.phase === 3 ? '#ff6050' : '#ffffff')
+    // eight eyes
+    const shine = this.dead ? 0 : 1
+    for (const [ex, ey, r] of [[-42, -14, 6], [42, -14, 6], [-30, -34, 7], [30, -34, 7], [-10, -40, 6], [10, -40, 6]]) {
+      circle(ctx, cx * 0.4 + x * 0.6 + ex, y + ey, r + 3, EDGE)
+      if (shine) glow(ctx, cx * 0.4 + x * 0.6 + ex, y + ey, r * 2.6, red, 0.6)
+      circle(ctx, cx * 0.4 + x * 0.6 + ex + look.x, y + ey + look.y, r, shine ? red : '#4a4550')
     }
-    for (const s of [-1, 1]) {
-      const ex = x + f * 14 + s * 22, ey = y - 5
-      if (this.phase === 3) glow(ctx, ex, ey, 46, '#ff3050')
-      circle(ctx, ex, ey, 22, EDGE)
-      circle(ctx, ex, ey, 18, this.phase === 3 ? '#ffd0c0' : '#ffffff')
-      if (this.dead) { line(ctx, [ex - 9, ey - 9, ex + 9, ey + 9], EDGE, 5); line(ctx, [ex + 9, ey - 9, ex - 9, ey + 9], EDGE, 5) }
-      else if (blink) { circle(ctx, ex, ey, 18, c); line(ctx, [ex - 16, ey, ex + 16, ey], EDGE, 4) }
-      else {
-        circle(ctx, ex + look.x * 8, ey + look.y * 8, 9, '#1a0a24')
-        circle(ctx, ex + look.x * 8 + 3, ey + look.y * 8 - 4, 3, '#ffffff')
-      }
-      line(ctx, [ex + s * 14, ey - 16, ex + s * 28, ey - 24], EDGE, 4) // lashes
-      line(ctx, [ex + s * 18, ey - 7, ex + s * 31, ey - 9], EDGE, 4)
-      if (angry) line(ctx, [ex - s * 18, ey - 20 + angry * 8, ex + s * 16, ey - 28], EDGE, 7)
-      circle(ctx, x + f * 10 + s * 45, y + 22, 9, alpha('#ff5aa8', 0.55))
-    }
-    if (this.bow) {
-      const bx = x - f * 24, by = y - 62 + Math.sin(this.age * 2.6 + 1) * 2
-      for (const s of [-1, 1]) poly(ctx, [bx, by, bx + s * 40, by - 22, bx + s * 36, by + 18], '#ff5aa8', EDGE, 4)
-      circle(ctx, bx, by, 11, EDGE)
-      circle(ctx, bx, by, 8, '#ff9ac8')
-    }
+    for (const s of [-1, 1]) slit(ctx, cx + s * 20 + look.x * 2, y - 4 + look.y * 2, 17, s, red, shine)
   }
 }
 
@@ -440,6 +418,7 @@ const brood = () => Game.world.enemies.filter(e => !e.gone && (e instanceof Egg 
 
 /** An egg sac: hatches after a while. */
 class Egg extends Minion {
+  shapes() { return [oval(this.x, this.y - 28, 25, 31)] }
   w = 46; h = 56; hp = 24; contact = 0; color = '#e8e0ff'
   update(dt) {
     if (this.floor) this.vx = toward(this.vx, 0, 900 * dt)
@@ -458,12 +437,13 @@ class Egg extends Minion {
     ctx.beginPath(); ctx.ellipse(x, y, 23, 29, 0, 0, TAU); ctx.fill(); ctx.stroke()
     line(ctx, [x - 18, y - 12, x + 4, y + 2, x - 8, y + 24], '#a898d0', 3)
     line(ctx, [x + 17, y - 16, x + 3, y + 1, x + 20, y + 12], '#a898d0', 3)
-    if (this.age > 2.4) for (const s of [-1, 1]) circle(ctx, x + s * 7, y - 6, 4, '#2a1040')
+    if (this.age > 2.4) for (const s of [-1, 1]) slit(ctx, x + s * 7, y - 6, 5, s, '#ff2438')
   }
 }
 
 /** A hopping spiderling. */
 class Baby extends Minion {
+  shapes() { return [{ x: this.x, y: this.y - 22, r: 21 }] }
   w = 40; h = 38; hp = 16; contact = 7; color = '#c080ff'; life = 14
   cool = 0.6
   update(dt) {
@@ -480,7 +460,7 @@ class Baby extends Minion {
     this.x = clamp(this.x, LEFT + 20, RIGHT - 20)
   }
   draw(ctx) {
-    const x = this.x, y = this.y - 22, c = mix(this.color, '#ffffff', this.flash)
+    const x = this.x, y = this.y - 22, c = mix('#5a4078', '#ffffff', this.flash)
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
       const w = Math.sin(this.age * 14 + i * 2) * 4
       line(ctx, [x, y, x + s * (20 + i * 5), y - 14 + i * 8 + w, x + s * (26 + i * 6), this.y - 2], EDGE, 7)
@@ -488,10 +468,9 @@ class Baby extends Minion {
     circle(ctx, x, y, 21, EDGE)
     circle(ctx, x, y, 17, c)
     for (const s of [-1, 1]) {
-      circle(ctx, x + s * 8, y - 2, 7, '#ffffff')
-      circle(ctx, x + s * 8 + Math.sign(this.vx) * 2, y - 1, 3.5, '#1a0a24')
+      slit(ctx, x + s * 7, y - 3, 6, s, '#ff2438')
+      poly(ctx, [x + s * 2, y + 9, x + s * 9, y + 8, x + s * 4, y + 21], '#d8cdb4', EDGE, 2)
     }
-    circle(ctx, x, y - 20, 6, '#ff5aa8')
   }
 }
 
@@ -506,10 +485,9 @@ class Web extends Minion {
     if ((this.tick -= dt) > 0) return
     this.tick = 0.05
     for (const f of Game.world.players()) {
-      const c = f.shape()
       if (Combat.find(this.x, this.y, this.x2, this.y2, 6, 'enemy', false).some(h => h.target === f)) {
         f.slow(0.6)
-        if (f.takeHit(5, 0, -80, c.x, c.y + 40)) this.tick = 0.5
+        if (f.takeHit(5, 0, -80, f.x, f.y + 25)) this.tick = 0.5
       }
     }
   }

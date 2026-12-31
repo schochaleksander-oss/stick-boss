@@ -5,7 +5,7 @@ import { Fx } from './fx.js'
 import { Sfx } from '../audio.js'
 import { Weapons } from '../weapons.js'
 import { Input } from './input.js'
-import { Rig, HEAD, HIP, FOOT_F, FOOT_B } from './rig.js'
+import { Rig } from './rig.js'
 import { Pickup } from './pickup.js'
 import { Ragdoll } from './ragdoll.js'
 import { P, TAU, alpha, glow, limit, mix, norm, rnd, toward } from './util.js'
@@ -39,13 +39,8 @@ export class Fighter {
   }
 
   center() { return P(this.x, this.y - 58) }
-  shape() { return { x: this.x, y: this.y - 15, x2: this.x, y2: this.y - 73, r: 15 } }
-  /** Head and legs follow the drawn body, also while he tumbles. */
-  headShape() { const h = this.rig.pos[HEAD]; return h ? { x: h.x, y: h.y, r: 13 } : { x: this.x, y: this.y - 82, r: 13 } }
-  legShape() {
-    const p = this.rig.pos, h = p[HIP]
-    return h ? { x: h.x, y: h.y + 10, x2: (p[FOOT_F].x + p[FOOT_B].x) / 2, y2: (p[FOOT_F].y + p[FOOT_B].y) / 2, r: 8 } : { x: this.x, y: this.y - 28, r: 8 }
-  }
+  /** The drawn body, also while he tumbles. Bosses have their own numbers. */
+  shapes() { return this.rig.shapes(1.4, 0.7) }
   safe(s) { this._invul = Math.max(this._invul, s) }
   /** Slowed for a while (ice, webs). */
   slow(s) { this._slow = Math.max(this._slow, s) }

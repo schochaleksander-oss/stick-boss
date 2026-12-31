@@ -4,41 +4,48 @@ import { Game } from './game.js'
 import { Fx } from './fx.js'
 import { Sfx } from '../audio.js'
 import { clamp, limit, norm } from './util.js'
-import { touches, touchesRect } from './world.js'
+import { segDist, touches, touchesRect } from './world.js'
 
-const HEAD_HIT = 1.4, LEG_HIT = 0.7 // players; bosses have their own numbers in shapes()
-
-// Where the attack met a shape, for sparks and numbers.
-const contact = (s, ax, ay, bx, by) => {
-  const x = (s.x + (s.x2 ?? s.x)) / 2, y = (s.y + (s.y2 ?? s.y)) / 2, dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy
-  const t = l ? clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1) : 0
-  const d = limit(ax + dx * t - x, ay + dy * t - y, s.r + Math.hypot((s.x2 ?? s.x) - s.x, (s.y2 ?? s.y) - s.y) / 2)
-  return { x, y, hx: x + d.x, hy: y + d.y }
+// How far along its way (0..1) an attack first touches something, 2 = never. touch(k) = does the way up to k touch it?
+const meets = touch => {
+  if (!touch(1)) return 2
+  if (touch(0)) return 0
+  let lo = 0, hi = 1
+  for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (touch(k)) hi = k; else lo = k }
+  return hi
 }
 
 export const Combat = {
-  /** All targets a thick line touches: [{target, mult, part, x, y, hx, hy}]; x, y = middle of the part, hx, hy = point of the hit. */
-  find(ax, ay, bx, by, r, team, props = true) {
-    const w = Game.world, out = []
+  /** All targets a thick line touches, nearest first: [{target, mult, part, t, x, y, hx, hy}]; x, y = middle of the part, hx, hy = point of the hit.
+   * The part that is met first counts; if the blow starts inside several, the one nearest to its middle. A blast takes the softest part, but never more than body damage. */
+  find(ax, ay, bx, by, r, team, props = true, blast = false) {
+    const w = Game.world, out = [], dx = bx - ax, dy = by - ay
     if (!w) return out
-    if (team === 'player') {
-      for (const e of w.enemies) {
-        if (e.gone || e.dead) continue
-        let mult = -1, at = null // the best part it touches counts
-        for (const s of e.shapes()) if (touches(s, ax, ay, bx, by, r)) if ((s.mult ?? 1) > mult) { mult = s.mult ?? 1; at = s }
-        if (at) out.push({ target: e, mult, part: at.part ?? 'body', ...contact(at, ax, ay, bx, by) })
+    for (const e of team === 'player' ? w.enemies : w.fighters) {
+      if (e.gone || e.dead) continue
+      const all = e.shapes()
+      let at = null, t = 2, deep = 0
+      for (const s of all) {
+        const k = meets(q => touches(s, ax, ay, ax + dx * q, ay + dy * q, r))
+        if (k > 1) continue
+        const d = blast ? -(s.mult ?? 1) : segDist(s.x, s.y, s.x2 ?? s.x, s.y2 ?? s.y, ax, ay, ax, ay) - s.r
+        if (!at || (blast ? d < deep : k < t || k === t && d < deep)) { at = s; t = k; deep = d }
       }
-    } else for (const f of w.fighters) {
-      const s = f.shape()
-      if (f.dead || !touches(s, ax, ay, bx, by, r)) continue
-      const head = touches(f.headShape(), ax, ay, bx, by, r), legs = touches(f.legShape(), ax, ay, bx, by, r)
-      const part = head === legs ? 'body' : head ? 'head' : 'leg' // a big blow that covers all of him is a body hit
-      out.push({ target: f, mult: part === 'head' ? HEAD_HIT : part === 'leg' ? LEG_HIT : 1, part, ...contact(s, ax, ay, bx, by), x: f.x, y: f.y - 46 })
+      if (!at) continue
+      let mult = at.mult ?? 1, part = at.part ?? 'body'
+      const hits = p => all.some(s => s.part === p && touches(s, ax, ay, bx, by, r))
+      if (blast || team !== 'player' && r > 25 && hits('head') && hits('leg')) { mult = Math.min(mult, 1); part = 'body' } // a blow that covers all of him is no aimed hit
+      const cx = ax + dx * t, cy = ay + dy * t, X = at.x2 ?? at.x, Y = at.y2 ?? at.y, lx = X - at.x, ly = Y - at.y, l = lx * lx + ly * ly
+      const q = l ? clamp(((cx - at.x) * lx + (cy - at.y) * ly) / l, 0, 1) : 0, px = at.x + lx * q, py = at.y + ly * q
+      const d = limit(cx - px, cy - py, at.r)
+      out.push({ target: e, mult, part, t, x: team === 'player' ? (at.x + X) / 2 : e.x, y: team === 'player' ? (at.y + Y) / 2 : e.y - 46, hx: px + d.x, hy: py + d.y })
     }
     if (props) for (const list of [w.solids, w.crates]) for (const s of list) {
-      if (s.hp > 0 && !s.gone && touchesRect(s, ax, ay, bx, by, r)) out.push({ target: s, mult: 1, x: s.x + s.w / 2, y: s.y + s.h / 2 })
+      if (!(s.hp > 0) || s.gone) continue
+      const t = meets(q => touchesRect(s, ax, ay, ax + dx * q, ay + dy * q, r))
+      if (t <= 1) out.push({ target: s, mult: 1, t, x: s.x + s.w / 2, y: s.y + s.h / 2 })
     }
-    return out
+    return out.sort((a, b) => a.t - b.t)
   },
   /** One found target takes the damage of the part that was hit, with number and sparks. */
   hurt(h, dmg, kx, ky, fx, fy) {
@@ -63,9 +70,8 @@ export const Combat = {
   /** Hurts everything along a thick line, once each. Goes through walls: cut it with world.rayEnd() first. Returns the number hurt. */
   hitLine(ax, ay, bx, by, width, dmg, knock, team, from = { x: ax, y: ay }, blast = false) {
     let n = 0
-    for (const h of this.find(ax, ay, bx, by, width / 2, team)) {
+    for (const h of this.find(ax, ay, bx, by, width / 2, team, true, blast)) {
       const d = norm(h.x - from.x, h.y - from.y)
-      if (blast && h.part) { h.mult = Math.min(h.mult, 1); h.part = 'body' } // a blast is no aimed shot
       if (this.hurt(h, dmg, d.x * knock, d.y * knock, from.x, from.y)) n++
     }
     return n

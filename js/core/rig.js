@@ -165,11 +165,15 @@ export class Rig {
     ]
   }
 
-  /** Hurt shapes of arms and legs, for stick-man bosses. */
-  limbShapes(r, mult) {
+  /** Hurt shapes, exactly the drawn body: head, spine, arms and legs. */
+  shapes(head, limb) {
     if (!this._last) return []
-    const l = this.limbs()
-    return [[0, 'arm'], [1, 'leg'], [3, 'leg'], [4, 'arm']].flatMap(([i, part]) => [0, 1].map(j => ({ x: l[i][j].x, y: l[i][j].y, x2: l[i][j + 1].x, y2: l[i][j + 1].y, r, mult, part })))
+    const l = this.limbs(), p = this.pos, r = this.width * this.k * 0.59 + 1
+    return [
+      { x: p[HEAD].x, y: p[HEAD].y, r: 13 * this.k + 1, mult: head, part: 'head' },
+      { x: p[HIP].x, y: p[HIP].y, x2: p[NECK].x, y2: p[NECK].y, r },
+      ...[[0, 'arm'], [1, 'leg'], [3, 'leg'], [4, 'arm']].flatMap(([i, part]) => [0, 1].map(j => ({ x: l[i][j].x, y: l[i][j].y, x2: l[i][j + 1].x, y2: l[i][j + 1].y, r, mult: limb, part }))),
+    ]
   }
 
   draw(ctx) {
