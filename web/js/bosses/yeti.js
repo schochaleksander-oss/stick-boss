@@ -1,4 +1,4 @@
-// SNOW PROBLEM: a furry yeti on a frozen lake. Snowballs, a rolling charge, falling icicles, ice breath,
+// FROSTBANE: a horned yeti on a frozen lake. Snowballs, a rolling charge, falling icicles, ice breath,
 // jumps that break the ice, and in phase 3 a blizzard with snowmen.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
@@ -8,10 +8,10 @@ import { Shot } from '../core/shot.js'
 import { Minion } from '../core/minion.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { P, TAU, alpha, box, circle, clamp, ease, glow, lerp, line, mix, pick, poly, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, ease, glow, lerp, line, mix, oval, pick, poly, slit, rnd, toward } from '../core/util.js'
 
 const G = 2600, FLOOR = 860, BED = 978, EDGE = '#0c0c14'
-const FUR = '#dcebf7', SHADE = '#9dbbda', SKIN = '#6d88b4'
+const FUR = '#a9b8c9', SHADE = '#74869e', SKIN = '#34415f'
 const REST = [P(165, -45), P(-150, -55)] // front, back hand; x forward, y from the feet
 
 export class Boss extends Base {
@@ -28,15 +28,21 @@ export class Boss extends Base {
   crouch = 0; squat = 0
   mouth = 0       // 0..1 open
   blow = null     // ice breath: {a: angle}
-  bald = false    // death: the fur is gone
-  _blink = 2
 
   aimPoint() { return P(this.x, this.y - (this.ball ? 85 : 130)) }
+  get stride() { return this.walk ? Math.sin(this.age * 11) * 28 : 0 }
+  /** Shoulder, elbow and hand of arm i, seen from the feet, facing right. */
+  arm(i) {
+    const h = this.hands[i], sx = i ? -88 : 104, sy = (i ? -172 : -148) + this.squat * 40 - Math.sin(this.age * 2.4) * 4, lift = clamp((sy - h.y) / 150, 0, 1)
+    return [sx, sy, (sx + h.x) / 2 + (i ? -20 : 22 + 60 * lift), (sy + h.y) / 2 + 8, h.x, h.y - 18] // a raised elbow swings out, clear of the face
+  }
   shapes() {
-    if (this.ball) return [{ x: this.x, y: this.y - 85, r: 88, mult: 0.6 }]
-    const y = this.y + this.squat * 40
-    return [{ x: this.x, y: y - 70, x2: this.x, y2: y - 150, r: 82 }, { x: this.x + this.face * 26, y: y - 232, r: 58, mult: 1.6, part: 'head' },
-      ...this.hands.map((h, i) => ({ x: this.x + this.face * (i ? -88 : 104), y: y - (i ? 172 : 148), x2: this.x + this.face * h.x, y2: this.y + h.y - 14, r: 32, mult: 0.7, part: 'arm' }))]
+    if (this.ball) return [{ x: this.x, y: this.y - 85, r: 91, mult: 0.6 }]
+    const f = this.face, y = this.y + this.squat * 40, step = this.stride
+    const part = (a, b, X, Y, r, part) => ({ x: this.x + f * a, y: b, x2: this.x + f * X, y2: Y, r, mult: 0.7, part })
+    return [oval(this.x, y - 138, 122, 110), { ...oval(this.x + f * 26, this.y - 228 + this.squat * 48, 79, 73), mult: 1.6, part: 'head' },
+      ...[-1, 1].map(s => part(s * 42, y - 96, s * (52 + step), this.y - 32, 34, 'leg')),
+      ...[0, 1].flatMap(i => { const a = this.arm(i); return [part(a[0], this.y + a[1], a[2], this.y + a[3], 40, 'arm'), part(a[2], this.y + a[3], a[4], this.y + a[5], 34, 'arm')] })]
   }
 
   enter() { this.x = 2400; this.y = FLOOR; this.ball = true }
@@ -100,8 +106,6 @@ export class Boss extends Base {
       h.x += (g.x - h.x) * k
       h.y += (g.y - h.y) * k
     })
-    this._blink -= dt
-    if (this._blink < -0.12) this._blink = rnd(1.5, 3.5)
     if (this.phase === 3 && !this.dead && Math.random() < dt * 8) Fx.smoke(this.x + this.face * 30, this.y - 270, '#ff9a80', 1, 14, 60, 0.4) // steaming mad
   }
 
@@ -135,7 +139,7 @@ export class Boss extends Base {
       this.goal = [P(235, -55), P(-60, -120)]
       Sfx.play('whoosh', 1, 0.6)
       yield 0.08
-      if (Combat.hitCircle(p.x, p.y, 125, 24, 1200, 'enemy', P(this.x, this.y - 150))) Fx.text(p.x, p.y - 60, pick(['FWAP', 'SMACK', 'BRR']), '#bfeaff', 60)
+      if (Combat.hitCircle(p.x, p.y, 125, 24, 1200, 'enemy', P(this.x, this.y - 150))) Fx.text(p.x, p.y - 60, 'FROZEN', '#bfeaff', 60)
       this.snowBoom(p.x, this.y - 10, 12)
       Fx.shake(9)
       yield 0.35
@@ -311,9 +315,8 @@ export class Boss extends Base {
       Sfx.play('hiss', 0.3, 0.8)
       const end = P(p.x + Math.cos(a) * 640, p.y + Math.sin(a) * 640)
       for (const f of Game.world.players()) {
-        const s = f.shape()
         if (Combat.find(p.x, p.y, end.x, end.y, 62, 'enemy', false).some(h => h.target === f)) {
-          if (f.takeHit(7, this.face * 160, -60, p.x, s.y)) f.slow(2.2)
+          if (f.takeHit(7, this.face * 160, -60, p.x, f.y - 15)) f.slow(2.2)
         }
       }
     })
@@ -359,7 +362,7 @@ export class Boss extends Base {
     Sfx.play('boss_roar', 1, phase === 3 ? 1.1 : 0.85)
     Fx.shake(22)
     Fx.ring(p.x, p.y, 520, '#bfeaff', 0.6)
-    Fx.text(p.x, p.y - 240, phase === 2 ? 'THE ICE IS THIN' : 'BLIZZARD!', '#bfeaff', 64)
+    Fx.text(p.x, p.y - 240, phase === 2 ? 'THE ICE IS THIN' : 'BLIZZARD', '#bfeaff', 64)
     for (let i = 0; i < 6; i++) {
       this.goal = i % 2 ? [P(60, -105), P(-150, -260)] : [P(195, -250), P(-20, -125)]
       Sfx.play('slam', 0.5, 1.2)
@@ -391,15 +394,8 @@ export class Boss extends Base {
     Combat.explode(this.x, this.y - 140, 200, 0, 'player', '#bfeaff')
     Fx.chunks(this.x, this.y - 150, FUR, 40, 1000, 34)
     this.snowBoom(this.x, this.y - 140, 50)
-    this.bald = true
-    yield 0.7
-    Fx.text(this.x, this.y - 170, '...brr!', '#ffffff', 44)
-    Sfx.play('boing', 1, 1.5)
-    yield 0.6
-    this.face = this.x > 960 ? 1 : -1
-    const from = this.x
-    yield* this.over(1.3, t => { this.x = from + this.face * t * 1100; if (Math.random() < 0.15) this.trail() }, ease.in)
     this.hidden = true
+    yield 1
   }
 
   draw(ctx) {
@@ -408,8 +404,7 @@ export class Boss extends Base {
     if (this.ball) this.drawRoll(ctx)
     else {
       ctx.scale(this.face, 1)
-      if (this.bald) this.drawBald(ctx)
-      else this.drawBody(ctx)
+      this.drawBody(ctx)
     }
     ctx.restore()
     if (this.blow) {
@@ -424,25 +419,17 @@ export class Boss extends Base {
     shag(ctx, -30, -46, 36, 24, 12, 12, FUR, this.age)
     shag(ctx, 38, 40, 30, 22, 10, 10, SHADE, this.age)
     ctx.rotate(-this.spin)
-    ctx.beginPath(); ctx.ellipse(this.face * 30, 0, 46, 36, 0, 0, TAU)
-    ctx.fillStyle = SKIN; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 4; ctx.stroke()
-    line(ctx, [this.face * 30 - 16, 20, this.face * 30, 14, this.face * 30 + 16, 20], EDGE, 4)
-    for (const s of [-1, 1]) { // the grumpy face peeks out
-      const x = this.face * 30 + s * 20
-      circle(ctx, x, -6, 13, '#ffffff')
-      circle(ctx, x + this.face * 4, -4, 5, EDGE)
-      line(ctx, [x - 14 * s, -24, x + 13 * s, -13], EDGE, 7)
-    }
+    poly(ctx, [this.face * 30 - 50, -10, this.face * 30, -34, this.face * 30 + 50, -10, this.face * 30, 24], '#18213c')
+    for (const s of [-1, 1]) slit(ctx, this.face * 30 + s * 20, -6, 14, s, this.phase === 3 ? '#ff4a30' : '#5fd0ff')
   }
   drawBody(ctx) {
     const br = Math.sin(this.age * 2.4) * 4, sq = this.squat * 40, f = c => mix(c, '#ffffff', this.flash * 0.4)
     const rage = this.phase === 3 ? 0.18 + 0.1 * Math.sin(this.age * 8) : 0
     const fur = f(mix(FUR, '#ff8a70', rage)), shade = f(mix(SHADE, '#e8604a', rage)), skin = f(mix(SKIN, '#c8484a', rage * 2.2))
-    const step = this.walk ? Math.sin(this.age * 11) * 28 : 0
+    const step = this.stride
     const arm = (i, col) => {
-      const h = this.hands[i], sx = i ? -88 : 104, sy = (i ? -172 : -148) + sq - br, lift = clamp((sy - h.y) / 150, 0, 1)
-      const ex = (sx + h.x) / 2 + (i ? -20 : 22 + 60 * lift), ey = (sy + h.y) / 2 + 8 // a raised elbow swings out, clear of the face
-      limb(ctx, [sx, sy, ex, ey, h.x, h.y - 18], [44, 32, 28], col)
+      const h = this.hands[i]
+      limb(ctx, this.arm(i), [44, 32, 28], col)
       shag(ctx, h.x, h.y - 10, 44, 34, 9, 7, skin, 0)
       for (let k = -1; k < 2; k++) line(ctx, [h.x + k * 18 + 8, h.y + 2, h.x + k * 20 + 14, h.y + 22], '#e8eef8', 8)
     }
@@ -453,68 +440,45 @@ export class Boss extends Base {
     }
     shag(ctx, 0, -138 + sq - br / 2, 112 + br, 100 + br - sq * 0.3, 26, 20, fur, this.age)
     ctx.beginPath(); ctx.ellipse(18, -112 + sq, 60, 56 + br, 0, 0, TAU)
-    ctx.fillStyle = f(mix('#c4dcf0', '#ff8a70', rage)); ctx.fill()
-    for (const x of [-4, 40]) line(ctx, [x - 16, -136 + sq, x, -128 + sq, x + 16, -136 + sq], f('#8fb0d0'), 5) // chest
-    for (const [x, y] of [[-70, -170], [-40, -198], [66, -130], [-76, -108]]) line(ctx, [x, y + sq, x - 7, y + 20 + sq, x + 3, y + 34 + sq], f('#c3daee'), 6)
+    ctx.fillStyle = f(mix('#8d9fb5', '#ff8a70', rage)); ctx.fill()
+    for (const x of [-4, 40]) line(ctx, [x - 16, -136 + sq, x, -128 + sq, x + 16, -136 + sq], f('#66788f'), 5) // chest
+    for (const [x, y] of [[-70, -170], [-40, -198], [66, -130], [-76, -108]]) line(ctx, [x, y + sq, x - 7, y + 20 + sq, x + 3, y + 34 + sq], f('#8597ad'), 6)
     arm(0, mix(fur, shade, 0.35))
     this.drawHead(ctx, 26, -228 + sq * 1.2 - br, fur, shade, skin) // the face always stays free
     if (this.holding) drawBall(ctx, this.hands[0].x, this.hands[0].y - 52, 36, this.age)
   }
   drawHead(ctx, x, y, fur, shade, skin) {
     const p = this.targetPos(true), dx = clamp((p.x - this.x) * this.face / 200, -1, 1), dy = clamp((p.y - this.y + 228) / 260, -1, 1)
-    for (const s of [-1, 1]) { // stubby horns
-      poly(ctx, [x + s * 30, y - 46, x + s * 66, y - 74, x + s * 74, y - 100, x + s * 54, y - 92, x + s * 46, y - 62, x + s * 16, y - 58], '#d9c8a6', EDGE, 5)
+    for (const s of [-1, 1]) { // long horns
+      poly(ctx, [x + s * 26, y - 40, x + s * 74, y - 58, x + s * 98, y - 92, x + s * 92, y - 136, x + s * 76, y - 98, x + s * 52, y - 78, x + s * 14, y - 60], '#8f8570', EDGE, 5)
+      for (const k of [0.3, 0.55]) line(ctx, [x + s * (40 + 60 * k), y - 78 - 40 * k, x + s * (54 + 60 * k), y - 52 - 44 * k], '#5c5546', 4)
     }
     shag(ctx, x, y, 70, 64, 18, 13, fur, this.age)
     ctx.beginPath()
     ctx.ellipse(x + 10, y + 8, 46, 40, 0, 0, TAU)
     ctx.fillStyle = skin; ctx.fill()
     ctx.strokeStyle = EDGE; ctx.lineWidth = 4; ctx.stroke()
-    const blink = this._blink < 0 || this.dead && !this.bald
-    for (const s of [-1, 1]) { // small grumpy eyes
-      const ex = x + 14 + s * 17, ey = y - 3
-      if (this.phase === 3) glow(ctx, ex, ey, 24, '#ff6040')
-      if (blink) line(ctx, [ex - 8, ey, ex + 8, ey], EDGE, 4)
-      else {
-        circle(ctx, ex, ey, 9, this.phase === 3 ? '#ffe070' : '#ffffff')
-        circle(ctx, ex + dx * 4, ey + dy * 4, 4, EDGE)
-      }
-      const angry = 4 + this.phase * 2
-      line(ctx, [ex - 15 * s, ey - 17 + angry, ex + 13 * s, ey - 15 - angry * 0.5], fur, 12)
-      line(ctx, [ex - 14 * s, ey - 13 + angry, ex + 12 * s, ey - 11 - angry * 0.5], EDGE, 4)
-    }
-    circle(ctx, x + 18, y + 13, 9, '#3f5482') // nose
-    circle(ctx, x + 15, y + 10, 3, '#a9c0e8')
-    if (this.mouth > 0.1) {
-      const h = 17 * this.mouth
-      ctx.beginPath(); ctx.ellipse(x + 14, y + 32, 24, h, 0, 0, TAU)
-      ctx.fillStyle = '#3a1430'; ctx.fill(); ctx.stroke()
-      for (const s of [-1, 1]) poly(ctx, [x + 14 + s * 18, y + 32 - h * 0.8, x + 14 + s * 7, y + 32 - h * 0.9, x + 14 + s * 12, y + 34], '#ffffff')
-    } else {
-      line(ctx, [x - 8, y + 37, x + 3, y + 29, x + 24, y + 29, x + 36, y + 37], EDGE, 4)
-      for (const s of [-1, 1]) poly(ctx, [x + 14 + s * 17, y + 33, x + 14 + s * 9, y + 30, x + 14 + s * 15, y + 18], '#ffffff', EDGE, 2)
-    }
-  }
-  /** Without fur: a tiny, cold, very offended creature. */
-  drawBald(ctx) {
-    const run = Math.sin(this.age * 22) * 14, shiver = Math.sin(this.age * 60) * 2, pink = '#f0a8b8'
-    ctx.translate(shiver, 0)
-    for (const s of [-1, 1]) line(ctx, [0, -46, s * 14 + run * s, -4], EDGE, 15), line(ctx, [0, -46, s * 14 + run * s, -4], pink, 8)
-    line(ctx, [0, -46, 0, -74], EDGE, 24); line(ctx, [0, -46, 0, -74], pink, 16)
-    for (const s of [-1, 1]) line(ctx, [0, -68, 20, -58 + s * 5, -4, -54 + s * 3], EDGE, 12), line(ctx, [0, -68, 20, -58 + s * 5, -4, -54 + s * 3], pink, 6)
-    circle(ctx, 2, -96, 27, EDGE)
-    circle(ctx, 2, -96, 23, pink)
+    const cold = this.phase === 3 ? '#ff4a30' : '#5fd0ff', h = 10 + 16 * this.mouth
     for (const s of [-1, 1]) {
-      circle(ctx, 8 + s * 9, -98, 6, '#ffffff')
-      circle(ctx, 10 + s * 9, -97, 2.5, EDGE)
-      line(ctx, [8 + s * 3, -105, 8 + s * 16, -110], EDGE, 3)
+      slit(ctx, x + 12 + s * 19 + dx * 3, y - 2 + dy * 2, 14, s, cold, this.dead ? 0 : 1)
+      line(ctx, [x + 12 + s * 3, y - 6, x + 12 + s * 22, y - 17, x + 12 + s * 42, y - 26], shade, 13) // brow
+      line(ctx, [x + 14 + s * 3, y + 10, x + 14 + s * 7, y + 16], EDGE, 5) // nose holes
     }
-    line(ctx, [0, -82, 6, -86, 12, -82, 17, -86], EDGE, 3)
-    box(ctx, -18, -58, 36, 17, 4, '#e8483f', EDGE, 3) // heart pants
+    // jaw full of teeth
+    ctx.beginPath(); ctx.ellipse(x + 14, y + 30, 31, h, 0, 0, TAU)
+    ctx.fillStyle = '#1c0a14'; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 4; ctx.stroke()
+    for (let i = -2; i <= 2; i++) {
+      const tx = x + 14 + i * 10, k = h * (1 - Math.abs(i) * 0.18)
+      poly(ctx, [tx - 5, y + 30 - k, tx + 5, y + 30 - k, tx, y + 32 - k * 0.25], '#e6e0cc')
+      if (Math.abs(i) !== 1) continue
+      poly(ctx, [tx - 7, y + 31 + k, tx + 7, y + 31 + k, tx + i * 2, y + 14], '#e6e0cc', EDGE, 2.5) // tusks
+    }
   }
 }
 
+/** A walking lump of ice shards. */
 class Snowman extends Minion {
+  shapes() { return [{ x: this.x, y: this.y - 22, r: 25 }, { x: this.x, y: this.y - 56, x2: this.x, y2: this.y - 80, r: 17 }] }
   hp = 28; w = 44; h = 76; color = '#dff4ff'; contact = 9; life = 30
   _hop = rnd(0.3, 1)
   update(dt) {
@@ -530,15 +494,14 @@ class Snowman extends Minion {
     }
   }
   draw(ctx) {
-    const { x, y } = this, c = mix('#eef8ff', '#ffffff', this.flash), sq = this.floor && this._hop < 0.2 ? 5 : 0
-    for (const s of [-1, 1]) line(ctx, [x + s * 14, y - 36, x + s * 36, y - 52 + Math.sin(this.age * 9) * 6 * s], '#5a3d2a', 5)
-    circle(ctx, x, y - 22 + sq / 2, 26, EDGE); circle(ctx, x, y - 22 + sq / 2, 22, c)
-    circle(ctx, x, y - 56 + sq, 20, EDGE); circle(ctx, x, y - 56 + sq, 16, c)
+    const { x, y } = this, c = mix('#8fc4e6', '#ffffff', this.flash), lit = mix('#d8f1ff', '#ffffff', this.flash), q = this.floor && this._hop < 0.2 ? 5 : 0
     const d = Math.sign(this.vx) || 1
-    for (const s of [-1, 1]) { circle(ctx, x + d * 4 + s * 6, y - 60 + sq, 3, EDGE); line(ctx, [x + d * 4 + s * 2, y - 65 + sq, x + d * 4 + s * 11, y - 69 + sq], EDGE, 3) }
-    poly(ctx, [x + d * 6, y - 55 + sq, x + d * 28, y - 52 + sq, x + d * 6, y - 49 + sq], '#ff8a2a', EDGE, 2)
-    box(ctx, x - 13, y - 90 + sq, 26, 18, 2, '#2a3250', EDGE, 3)
-    box(ctx, x - 19, y - 75 + sq, 38, 6, 2, '#2a3250', EDGE, 3)
+    glow(ctx, x, y - 45, 70, '#5fd0ff', 0.35)
+    for (const s of [-1, 1]) poly(ctx, [x + s * 14, y - 46 + q, x + s * 40, y - 58 + Math.sin(this.age * 9) * 6 * s, x + s * 30, y - 22, x + s * 16, y - 32], c, EDGE, 3) // claws
+    poly(ctx, [x - 25, y, x - 24, y - 28 + q, x - 12, y - 50 + q, x + 14, y - 50 + q, x + 25, y - 26 + q, x + 24, y], c, EDGE, 4)
+    poly(ctx, [x - 14, y - 6, x - 12, y - 32 + q, x, y - 42 + q, x + 4, y - 14], lit)
+    poly(ctx, [x - 17, y - 46 + q, x - 20, y - 66 + q, x - 12, y - 96 + q, x - 3, y - 76 + q, x + 5, y - 100 + q, x + 11, y - 76 + q, x + 20, y - 86 + q, x + 17, y - 48 + q, x, y - 40 + q], c, EDGE, 4)
+    for (const s of [-1, 1]) slit(ctx, x + d * 3 + s * 8, y - 60 + q, 6, s, '#1f6dff')
   }
 }
 

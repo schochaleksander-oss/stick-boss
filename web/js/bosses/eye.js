@@ -1,4 +1,4 @@
-// SIR LASER: a giant gentleman eye with monocle, hat and moustache in a dark observatory. Sweeping beams,
+// THE WATCHER: a giant armoured eye in a dark observatory. Sweeping beams,
 // bouncing bolts, little eye drones; later beam grids, blinks and shield plates; at the end red, rays from the
 // ceiling (hide under the floating mirrors) and a turning cross. Comes down to "admire you" after every attack.
 import { Game } from '../core/game.js'
@@ -9,7 +9,7 @@ import { Combat } from '../core/combat.js'
 import { Shot } from '../core/shot.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { P, TAU, alpha, box, circle, clamp, ease, glow, line, mix, norm, pick, poly, rnd, toward } from '../core/util.js'
+import { P, TAU, alpha, box, circle, clamp, ease, glow, line, mix, norm, oval, pick, poly, slit, rnd, toward } from '../core/util.js'
 
 const FLOOR = 860, LOW = 742, R = 108, EDGE = '#0c0c14', GOLD = '#ffcf5a', PINK = '#ff3f8e'
 
@@ -29,7 +29,7 @@ export class Boss extends Base {
   aimPoint() { return P(this.x, this.y + this.bob) }
   shapes() {
     if (this.alphaK < 0.5) return []
-    return [{ x: this.x, y: this.y + this.bob, r: R, mult: this.lid > 0.6 ? 0 : this.dazed ? 1.4 : 1, part: this.dazed ? 'weak' : 'body' }]
+    return [{ x: this.x, y: this.y + this.bob, r: R + 13, mult: this.lid > 0.6 ? 0 : this.dazed ? 1.4 : 1, part: this.dazed ? 'weak' : 'body' }]
   }
 
   enter() { this.x = 960; this.y = 370 }
@@ -42,7 +42,7 @@ export class Boss extends Base {
     this.lidGoal = 0
     Sfx.play('boss_roar', 1, 1.3)
     Fx.shake(14)
-    Fx.text(this.x, this.y - 205, 'I SAY! AN INTRUDER!', GOLD, 52)
+    Fx.text(this.x, this.y - 205, 'I SEE YOU', GOLD, 52)
     yield 0.9
   }
 
@@ -93,7 +93,7 @@ export class Boss extends Base {
     this.lidGoal = 0
     const t = this.targetPos(true), x = clamp(t.x + (t.x < this.x ? 180 : -180), 330, 1590)
     yield* this.fly(x, LOW, 650)
-    Fx.text(this.x, this.y - 190, pick(['LET ME LOOK AT YOU', 'HMM. SMALL.', 'MY EYE IS DRY', 'DO HOLD STILL', 'QUITE.']), '#ffd0e4', 34)
+    Fx.text(this.x, this.y - 190, pick(['NOWHERE TO HIDE', 'HOLD STILL', 'I SEE EVERYTHING']), '#ffd0e4', 34)
     yield seconds
     this.lidGoal = 1
     Sfx.play('step', 0.8, 1.6)
@@ -162,7 +162,7 @@ export class Boss extends Base {
   /** Little eyes that hover and spit. */
   *drones() {
     yield* this.fly(960, 390)
-    Fx.text(this.x, this.y - 190, 'NEPHEWS! ASSIST!', GOLD, 40)
+    Fx.text(this.x, this.y - 190, 'WATCH THEM', GOLD, 40)
     Sfx.play('pop', 1, 0.6)
     yield 0.4
     const n = Math.min(this.phase === 1 ? 2 : 3, 4 - this.drones().length)
@@ -186,7 +186,7 @@ export class Boss extends Base {
   *grid() {
     yield* this.fly(960, 350)
     this.lidGoal = 1
-    Fx.text(this.x, this.y + 200, 'GEOMETRY!', GOLD, 46)
+    Fx.text(this.x, this.y + 200, 'NO WAY OUT', GOLD, 46)
     const start = rnd(80, 200)
     for (let v = 0; v < (this.phase === 3 ? 3 : 2); v++) {
       const xs = []
@@ -238,7 +238,7 @@ export class Boss extends Base {
   /** Rays from the dome that hunt players. The floating mirrors stop them. */
   *ceiling() {
     yield* this.fly(960, 350)
-    Fx.text(this.x, this.y + 200, 'LOOK UP!', '#ff6a70', 46)
+    Fx.text(this.x, this.y + 200, 'FROM ABOVE', '#ff6a70', 46)
     for (let v = 0; v < 4; v++) {
       const marks = Game.world.players().map(p => p.x)
       marks.push(clamp(marks[0] === undefined ? 960 : marks[0] + pick([-340, 340]), 150, 1770))
@@ -265,7 +265,7 @@ export class Boss extends Base {
       const b = this.ray(start + i * Math.PI / 2)
       Fx.warnLine(b.x, b.y, b.x2, b.y2, 34, 1.1)
     }
-    Fx.text(this.x, this.y - 180, d > 0 ? 'ROUND WE GO  >>' : '<<  ROUND WE GO', '#ff6a70', 40)
+    Fx.text(this.x, this.y - 180, d > 0 ? 'BURN  >>' : '<<  BURN', '#ff6a70', 40)
     Sfx.play('laser_charge')
     yield 1.1
     Sfx.play('laser_beam', 1, 0.8)
@@ -288,7 +288,7 @@ export class Boss extends Base {
   }
   step(dt) {
     super.step(dt)
-    // all plates broken: the monocle drops and he sits dazed on the floor
+    // all plates broken: he sits dazed on the floor
     if (this._plated && this.fighting && !this.dead && !this.invulnerable && !this.plates().length) {
       this._plated = false
       this.interrupt()
@@ -299,7 +299,7 @@ export class Boss extends Base {
   *_daze() {
     this.dazed = true
     this.lidGoal = 0.25
-    Fx.text(this.x, this.y - 180, 'MY MONOCLE!', GOLD, 52)
+    Fx.text(this.x, this.y - 180, 'BLINDED', GOLD, 52)
     Sfx.play('crumble', 1, 1.5)
     yield* this.fly(clamp(this.x, 350, 1570), FLOOR - R - 4, 800)
     Fx.shake(14)
@@ -328,7 +328,7 @@ export class Boss extends Base {
     Sfx.play('boss_roar', 1, phase === 3 ? 0.9 : 1.2)
     Fx.shake(24)
     Fx.flash(this.x, this.y, 260, '#ff80b0', 0.25)
-    Fx.text(this.x, this.y + 210, phase === 2 ? 'SHIELDS, IF YOU PLEASE!' : 'NOW I AM CROSS.', phase === 2 ? GOLD : '#ff5060', 56)
+    Fx.text(this.x, this.y + 210, phase === 2 ? 'SHIELDS UP' : 'NO MERCY', phase === 2 ? GOLD : '#ff5060', 56)
     if (phase === 2) this.raise()
     else for (const p of this.plates()) p.kill()
     if (phase === 3) this._plated = false
@@ -339,7 +339,6 @@ export class Boss extends Base {
     this.lidGoal = 0
     this.dazed = false
     for (const e of Game.world.enemies) if (e !== this) e.kill()
-    Fx.text(this.x, this.y - 190, 'HOW... RUDE!', GOLD, 56)
     const x0 = this.x, y0 = this.y
     let next = 0
     yield* this.over(2, k => {
@@ -359,19 +358,14 @@ export class Boss extends Base {
     Fx.chunks(this.x, this.y, GOLD, 16, 900, 22)
     Fx.chunks(this.x, this.y, '#4a3a6a', 20, 800, 36)
     this.hidden = true
-    // only the hat is left, floating down
-    const hat = { x: this.x, y: this.y - 140 }
-    Game.world.level.hat = hat
-    this.also(this.move(this.x + 60, FLOOR - 4, 1.5, ease.in, hat))
-    yield 1.6
-    Fx.text(hat.x, hat.y - 90, 'plop', '#ffffff', 34)
+    yield 1.2
   }
 
   draw(ctx) {
     const x = this.x, y = this.y + this.bob, A = this.alphaK, red = this.red, lid = this.lid
     if (A <= 0.01) return
     ctx.globalAlpha = A
-    const iris = mix('#ff4fa0', '#ff1818', red), metal = mix(mix('#5b4a86', '#7a2440', red), '#ffffff', this.flash * 0.7)
+    const iris = mix('#ff8a1e', '#ff1818', red), metal = mix(mix('#3c3a4c', '#54202c', red), '#ffffff', this.flash * 0.7)
     glow(ctx, x, y, 290, iris, (0.45 + red * 0.2 * (1 + Math.sin(this.age * 8))) * A)
     // small orbiting parts
     const orbit = (front) => {
@@ -384,14 +378,18 @@ export class Boss extends Base {
       }
     }
     orbit(false)
+    for (let i = 0; i < 12; i++) { // thorns
+      const a = i * TAU / 12 + this.age * 0.2, c = Math.cos(a), s = Math.sin(a), l = R + (i % 2 ? 34 : 48)
+      poly(ctx, [x + c * R - s * 15, y + s * R + c * 15, x + c * l, y + s * l, x + c * R + s * 15, y + s * R - c * 15], metal, EDGE, 4)
+    }
     circle(ctx, x, y, R + 16, EDGE)
     circle(ctx, x, y, R + 10, metal)
-    for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + this.age * 0.2; circle(ctx, x + Math.cos(a) * (R + 3), y + Math.sin(a) * (R + 3), 4, GOLD) }
+    for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + this.age * 0.2; circle(ctx, x + Math.cos(a) * (R + 3), y + Math.sin(a) * (R + 3), 4, EDGE) }
     circle(ctx, x, y, R - 5, EDGE)
-    circle(ctx, x, y, R - 9, mix(mix('#f6f0fa', '#ffc8c8', red), '#ffffff', this.flash))
-    for (let i = 0; i < 4 + red * 5; i++) { // veins
+    circle(ctx, x, y, R - 9, mix(mix('#d9cdb8', '#d89a90', red), '#ffffff', this.flash))
+    for (let i = 0; i < 9 + red * 6; i++) { // veins
       const a = i * 2.4 + 0.6, c = Math.cos(a), s = Math.sin(a)
-      line(ctx, [x + c * (R - 12), y + s * (R - 12), x + c * 76 - s * 9, y + s * 76 + c * 9, x + c * 62 + s * 4, y + s * 62 - c * 4], alpha('#d8304a', 0.55), 3)
+      line(ctx, [x + c * (R - 12), y + s * (R - 12), x + c * 76 - s * 9, y + s * 76 + c * 9, x + c * 62 + s * 4, y + s * 62 - c * 4], alpha('#a01828', 0.7), 4)
     }
     // iris and pupil follow the player
     const n = norm(this.look.x - x, this.look.y - y), far = this.dazed ? 8 : 34
@@ -401,12 +399,11 @@ export class Boss extends Base {
     circle(ctx, ix, iy, 32, mix(iris, '#ffffff', 0.3))
     for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + this.age * 0.6; line(ctx, [ix + Math.cos(a) * 24, iy + Math.sin(a) * 24, ix + Math.cos(a) * 42, iy + Math.sin(a) * 42], mix(iris, '#000000', 0.35), 4) }
     ctx.fillStyle = '#12060f'
-    ctx.beginPath(); ctx.ellipse(ix, iy, red > 0.5 ? 9 : 22 + Math.sin(this.age * 1.7) * 3, red > 0.5 ? 34 : 22, 0, 0, TAU); ctx.fill()
-    circle(ctx, ix - 14, iy - 15, 10, '#ffffff')
-    circle(ctx, ix + 12, iy + 12, 4, '#ffffff')
+    ctx.beginPath(); ctx.ellipse(ix, iy, (red > 0.5 ? 7 : 10) + Math.sin(this.age * 1.7) * 2, 39, 0, 0, TAU); ctx.fill()
+    circle(ctx, ix - 20, iy - 20, 5, alpha('#ffffff', 0.7))
     glow(ctx, ix, iy, 70, iris, 0.6 * A)
     // lids: two metal shutters, plus a blink now and then
-    const shut = Math.max(lid, this.age % 4.2 < 0.13 ? 1 : 0.1), r = R - 7
+    const shut = Math.max(lid, this.age % 4.2 < 0.13 ? 1 : 0.3), r = R - 7
     ctx.save()
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip()
     const up = y - r + shut * r * 1.08, down = y + r - shut * r * 0.92
@@ -422,42 +419,8 @@ export class Boss extends Base {
       ctx.lineWidth = 8
       ctx.stroke()
     }
-    if (lid > 0.6) for (let k = -2; k <= 2; k++) line(ctx, [x + k * 34, y - 8, x + k * 40, y + 14], EDGE, 6) // lashes: he is armoured
+    if (lid > 0.6) for (let k = -2; k <= 2; k++) line(ctx, [x + k * 34, y - 8, x + k * 40, y + 14], EDGE, 6) // he is armoured
     ctx.restore()
-    // eyebrow, top hat, moustache
-    const angry = this.phase * 9 - 9
-    const tip = this.dazed ? -0.3 : Math.sin(this.age * 1.4) * 0.05
-    line(ctx, [x - 86, y - 112 - angry * 0.3, x - 40, y - 134, x - 6, y - 118 + angry], EDGE, 22)
-    line(ctx, [x + 6, y - 118 + angry, x + 40, y - 134, x + 86, y - 112 - angry * 0.3], EDGE, 22)
-    ctx.save()
-    ctx.translate(x + 22, y - 126 - (this.phase === 3 ? Math.abs(Math.sin(this.age * 6)) * 12 : 0))
-    ctx.rotate(0.14 + tip)
-    drawHat(ctx)
-    ctx.restore()
-    const wig = Math.sin(this.age * 3) * 6
-    for (const s of [-1, 1]) {
-      ctx.beginPath()
-      ctx.moveTo(x, y + R - 6)
-      ctx.bezierCurveTo(x + s * 45, y + R - 30, x + s * 75, y + R + 34, x + s * 128, y + R - 14 + wig)
-      ctx.bezierCurveTo(x + s * 98, y + R + 58, x + s * 32, y + R + 40, x, y + R + 14)
-      ctx.closePath()
-      ctx.fillStyle = mix('#e8e0f4', '#ffffff', this.flash)
-      ctx.fill()
-      ctx.strokeStyle = EDGE
-      ctx.lineWidth = 5
-      ctx.stroke()
-    }
-    // monocle on its chain
-    const mx = this.dazed ? x + 130 : ix * 0.35 + (x + 42) * 0.65, my = this.dazed ? y + 104 : iy * 0.35 + (y - 6) * 0.65
-    line(ctx, [mx + 56, my + 10, x + 128, y + 66, x + 104, y + 112 + wig], GOLD, 4)
-    circle(ctx, mx, my, 57, alpha('#bfe8ff', 0.14))
-    ctx.strokeStyle = EDGE
-    ctx.lineWidth = 17
-    ctx.beginPath(); ctx.arc(mx, my, 57, 0, TAU); ctx.stroke()
-    ctx.strokeStyle = GOLD
-    ctx.lineWidth = 9
-    ctx.stroke()
-    line(ctx, [mx - 34, my - 24, mx - 14, my - 40], '#ffffffb0', 7)
     orbit(true)
     ctx.globalAlpha = 1
     this.drawBeams(ctx)
@@ -478,20 +441,13 @@ export class Boss extends Base {
   }
 }
 
-function drawHat(ctx) { // around the middle of the brim
-  box(ctx, -38, -76, 76, 74, 8, '#1c1630', EDGE, 5)
-  ctx.fillStyle = PINK
-  ctx.fillRect(-35, -26, 70, 13)
-  box(ctx, -62, -10, 124, 16, 8, '#1c1630', EDGE, 5)
-  line(ctx, [-24, -64, -24, -36], '#ffffff50', 7)
-}
 function drawBolt(ctx, s) {
   glow(ctx, 0, 0, 52, s.team === 'player' ? '#7fd6ff' : PINK)
   line(ctx, [-30, 0, 8, 0], s.team === 'player' ? '#7fd6ff' : PINK, 13)
   line(ctx, [-18, 0, 8, 0], '#ffffff', 6)
 }
 
-/** A nephew: a small eye that hovers near a player and spits one slow bolt now and then. */
+/** A small eye that hovers near a player and spits one slow bolt now and then. */
 class Drone extends Minion {
   w = 46; h = 46
   hp = 18
@@ -522,13 +478,12 @@ class Drone extends Minion {
   draw(ctx) {
     const { x, y } = this, n = norm(Game.world.boss.look.x - x, Game.world.boss.look.y - y), flap = Math.sin(this.age * 22) * 10
     glow(ctx, x, y, 60, PINK, 0.6)
-    for (const s of [-1, 1]) poly(ctx, [x + s * 20, y - 4, x + s * 48, y - 18 + flap, x + s * 42, y + 6 + flap * 0.5], '#5b4a86', EDGE, 3)
+    for (const s of [-1, 1]) poly(ctx, [x + s * 20, y - 4, x + s * 48, y - 18 + flap, x + s * 42, y + 6 + flap * 0.5], '#3c3a4c', EDGE, 3)
     circle(ctx, x, y, 27, EDGE)
-    circle(ctx, x, y, 22, mix('#f6f0fa', '#ff5fa8', this.flash))
+    circle(ctx, x, y, 22, mix('#d9cdb8', '#ffffff', this.flash))
     circle(ctx, x + n.x * 8, y + n.y * 8, 11, PINK)
-    circle(ctx, x + n.x * 10, y + n.y * 10, 5, EDGE)
-    line(ctx, [x - 16, y - 22, x + 16, y - 16 - (this.slot % 2) * 6], EDGE, 7)
-    box(ctx, x - 9, y - 40, 18, 14, 3, '#1c1630', EDGE, 3)
+    line(ctx, [x + n.x * 9, y + n.y * 9 - 7, x + n.x * 9, y + n.y * 9 + 7], EDGE, 5)
+    poly(ctx, [x - 25, y - 14, x - 12, y - 27, x + 12, y - 27, x + 25, y - 14, x, y - 8], '#3c3a4c', EDGE, 3) // steel lid
   }
 }
 
@@ -542,7 +497,7 @@ class Plate extends Minion {
   life = 999
   color = GOLD
   aimPoint() { return P(this.x, this.y) }
-  shapes() { return [{ x: this.x, y: this.y, r: 34 }] }
+  shapes() { return [oval(this.x + Math.cos(this.a) * 8, this.y + Math.sin(this.a) * 8, 17, 46, this.a)] }
   update() {
     const b = this.boss
     this.a += Game.dt * 1.5
@@ -648,15 +603,6 @@ export class Level extends BaseLevel {
       glow(ctx, x, 330, 130, '#8f7cff', 0.5 + 0.08 * Math.sin(time * 3 + x))
       circle(ctx, x, 330, 16, '#d8d0ff')
     }
-  }
-
-  drawFront(ctx) {
-    if (!this.hat) return
-    ctx.save()
-    ctx.translate(this.hat.x, this.hat.y)
-    ctx.rotate(Math.sin(this.time * 6) * 0.15 * clamp((FLOOR - this.hat.y) / 200, 0, 1))
-    drawHat(ctx)
-    ctx.restore()
   }
 }
 

@@ -11,6 +11,18 @@ export const angleTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x)
 export const polar = (angle, r = 1) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r })
 export const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l } }
 export const limit = (x, y, max) => { const l = Math.hypot(x, y); return l > max ? { x: x / l * max, y: y / l * max } : { x, y } }
+/** A narrow glowing eye, w = half its width, s = which side of the face (-1, 1): the inner end hangs down. */
+export function slit(ctx, x, y, w, s, color, shine = 1) {
+  if (shine) glow(ctx, x, y, w * 2.6, color, 0.8 * shine)
+  poly(ctx, [x - s * w * 1.2, y + w * 0.5, x + s * w * 1.25, y - w * 0.65, x + s * w * 0.7, y + w * 0.5, x - s * w * 0.3, y + w * 0.72], '#0c0c14')
+  poly(ctx, [x - s * w * 0.8, y + w * 0.36, x + s * w * 0.95, y - w * 0.36, x + s * w * 0.5, y + w * 0.3, x - s * w * 0.2, y + w * 0.48], shine ? color : '#4a4550')
+  if (shine) circle(ctx, x + s * w * 0.18, y + w * 0.12, w * 0.17, '#ffffff')
+}
+/** Hurt shape of an oval, long side rx turned by a. */
+export const oval = (x, y, rx, ry, a = 0) => {
+  const d = Math.abs(rx - ry), b = rx > ry ? a : a + Math.PI / 2, c = Math.cos(b) * d, s = Math.sin(b) * d
+  return { x: x - c, y: y - s, x2: x + c, y2: y + s, r: Math.min(rx, ry) }
+}
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export const lerpP = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) })
 

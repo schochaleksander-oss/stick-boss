@@ -1,4 +1,4 @@
-// BIG STICK: a giant stick man on a dojo roof. Punches, slams, leaps, throws rocks, dashes; phase 3 is angry and red.
+// IRONFIST: a giant stick man on a dojo roof. Punches, slams, leaps, throws rocks, dashes; phase 3 is angry and red.
 import { Game } from '../core/game.js'
 import { Boss as Base } from '../core/boss.js'
 import { Level as BaseLevel } from '../core/level.js'
@@ -6,9 +6,9 @@ import { Combat } from '../core/combat.js'
 import { Shot } from '../core/shot.js'
 import { Fx } from '../core/fx.js'
 import { Sfx } from '../audio.js'
-import { Rig, HEAD, HAND_F, HAND_B } from '../core/rig.js'
+import { Rig, HEAD, HIP, NECK, HAND_F, HAND_B } from '../core/rig.js'
 import { Ragdoll } from '../core/ragdoll.js'
-import { P, TAU, alpha, circle, clamp, dist, glow, line, mix, norm, pick, poly, polar, rnd } from '../core/util.js'
+import { P, TAU, alpha, circle, clamp, dist, glow, lerpP, line, mix, norm, pick, poly, polar, slit, rnd } from '../core/util.js'
 
 const G = 2600
 
@@ -21,8 +21,8 @@ export class Boss extends Base {
   rock = false // holding a boulder
   rig = Object.assign(new Rig(), { k: 3.1, width: 8, stiffness: 420, damping: 22 })
 
-  aimPoint() { return P(this.x, this.y - 170) }
-  shapes() { return [{ x: this.x, y: this.y - 126, x2: this.x, y2: this.y - 196, r: 36 }, { x: this.x, y: this.y - 256, r: 48, mult: 1.6, part: 'head' }, ...this.rig.limbShapes(18, 0.7)] }
+  aimPoint() { const p = this.rig.pos; return p.length ? lerpP(p[HIP], p[NECK], 0.5) : P(this.x, this.y - 165) }
+  shapes() { return this.rig.shapes(1.6, 0.7) }
 
   enter() {
     this.x = 1400
@@ -88,7 +88,7 @@ export class Boss extends Base {
       const x = this.x + at.x, y = this.y + at.y
       if (Combat.hitCircle(x, y, 78, 22, 1100, 'enemy', P(this.x, this.y - 200))) {
         Fx.hitstop(0.08)
-        Fx.text(x, y, pick(['POW', 'BAM', 'WHACK']), '#ffd24a', 60)
+        Fx.text(x, y, 'CRUSHED', '#ffd24a', 60)
       }
       Fx.shake(8)
       yield 0.16
@@ -249,19 +249,18 @@ export class Boss extends Base {
     this.rig.draw(ctx)
   }
   drawFace(ctx) {
-    const h = this.rig.pos[HEAD], f = this.face, angry = 4 + this.phase * 3, band = '#f4efe6'
+    const h = this.rig.pos[HEAD], f = this.face, band = '#7a1a1c', eye = ['#ffb040', '#ff7a28', '#ff3a20'][this.phase - 1]
     for (let i = 0; i < 2; i++) {
-      const x = h.x - f * 38, y = h.y - 16, t = this.age * 7 + i
-      line(ctx, [x, y, x - f * 30, y + 6 + i * 12 + Math.sin(t) * 7, x - f * 62, y + 16 + i * 16 + Math.sin(t + 1) * 12], band, 8)
+      const x = h.x - f * 38, y = h.y - 18, t = this.age * 7 + i
+      const tail = [x, y, x - f * 30, y + 6 + i * 12 + Math.sin(t) * 7, x - f * 62, y + 16 + i * 16 + Math.sin(t + 1) * 12]
+      line(ctx, tail, '#0c0c14', 11)
+      line(ctx, tail, band, 6)
     }
-    line(ctx, [h.x - 36, h.y - 20, h.x + 36, h.y - 20], band, 11)
-    for (const s of [-1, 1]) {
-      const x = h.x + f * 14 + s * 13, y = h.y - 1
-      if (this.phase === 3) glow(ctx, x, y, 26, '#ffd040')
-      circle(ctx, x, y, 7, this.phase === 3 ? '#fff0a0' : '#ffffff')
-      circle(ctx, x + f * 2.5, y + 1, 3.2, '#1a0d1a')
-      line(ctx, [x - 9 * s, y - 9 + angry * 0.8, x + 9 * s, y - 9 - angry * 0.2], '#1e0d1a', 6)
-    }
+    line(ctx, [h.x - 37, h.y - 19, h.x + 37, h.y - 19], '#0c0c14', 17)
+    line(ctx, [h.x - 36, h.y - 19, h.x + 36, h.y - 19], band, 11)
+    for (const s of [-1, 1]) slit(ctx, h.x + f * 12 + s * 14, h.y + 1, 11, s, eye, this.dead ? 0 : 1)
+    line(ctx, [h.x + f * 32, h.y - 10, h.x + f * 22, h.y + 20], '#f0b8a8', 3) // scar
+    line(ctx, [h.x - f * 4, h.y + 22, h.x + f * 12, h.y + 18, h.x + f * 26, h.y + 22], '#0c0c14', 4)
     if (this.rock) { const p = this.rig.pos; drawRock(ctx, (p[HAND_F].x + p[HAND_B].x) / 2, (p[HAND_F].y + p[HAND_B].y) / 2 - 36, 0) }
   }
 }
@@ -281,7 +280,7 @@ function drawRock(ctx, x, y, angle) {
   circle(ctx, x + b.x, y + b.y, 6, '#4a3742')
 }
 
-/** Rooftop dojo at sunset. Crates and a wooden middle ledge that Big Stick can smash. */
+/** Rooftop dojo at sunset. Crates and a wooden middle ledge that he can smash. */
 export class Level extends BaseLevel {
   skyTop = '#3a2350'
   skyBottom = '#ff9a62'

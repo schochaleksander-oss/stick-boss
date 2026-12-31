@@ -4,14 +4,14 @@ import { Arena } from './arena.js'
 
 export const COLORS = ['#ffb52e', '#3fa9ff', '#ff4b5c', '#4fe07a']
 export const BOSSES = [
-  { id: 'brute', title: 'BIG STICK', subtitle: 'He skipped every leg day but one', color: '#e8483f', music: 'fight1' },
-  { id: 'snake', title: 'KING NOODLE', subtitle: 'Longer than your patience', color: '#6bd13c', music: 'fight1' },
-  { id: 'spider', title: 'MAMA LONGLEGS', subtitle: 'Meet the kids', color: '#a45be0', music: 'fight2' },
-  { id: 'yeti', title: 'SNOW PROBLEM', subtitle: 'Cold hands, colder heart', color: '#7fd6ff', music: 'fight2' },
-  { id: 'golem', title: 'HOT ROCK', subtitle: 'The floor is him', color: '#ff7a1f', music: 'fight3' },
-  { id: 'gunship', title: 'AIR BILL', subtitle: 'No refunds on this train', color: '#8fa3b8', music: 'fight3' },
-  { id: 'eye', title: 'SIR LASER', subtitle: 'He saw that', color: '#ff3f8e', music: 'fight4' },
-  { id: 'god', title: 'STICK GOD', subtitle: 'He drew you', color: '#f4f1ff', music: 'final' },
+  { id: 'brute', title: 'IRONFIST', subtitle: 'He has never lost a fight', color: '#e8483f', music: 'fight1' },
+  { id: 'snake', title: 'BASILISK', subtitle: 'One bite is enough', color: '#6bd13c', music: 'fight1' },
+  { id: 'spider', title: 'THE WIDOW', subtitle: 'Nothing leaves her web', color: '#a45be0', music: 'fight2' },
+  { id: 'yeti', title: 'FROSTBANE', subtitle: 'The mountain belongs to him', color: '#7fd6ff', music: 'fight2' },
+  { id: 'golem', title: 'MAGMA TITAN', subtitle: 'Born under the mountain', color: '#ff7a1f', music: 'fight3' },
+  { id: 'gunship', title: 'WARHAWK', subtitle: 'You are the target', color: '#8fa3b8', music: 'fight3' },
+  { id: 'eye', title: 'THE WATCHER', subtitle: 'It never blinks', color: '#ff3f8e', music: 'fight4' },
+  { id: 'god', title: 'STICK GOD', subtitle: 'He made you. He can end you', color: '#f4f1ff', music: 'final' },
 ]
 
 const none = () => {}
