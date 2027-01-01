@@ -232,7 +232,7 @@ function settings(from) {
       </section>
       <section class="panel how">
         <h3>HOW TO PLAY</h3>
-        <p><b>Touch</b> Left thumb moves, flick up jumps. Right stick aims and attacks, tap it to hit. Buttons: jump, shield, throw.</p>
+        <p><b>Touch</b> Left thumb moves, pull down to drop through a ledge. Right stick aims and attacks, tap it to hit. Buttons: jump, shield, throw.</p>
         <p><b>Keys</b> A D move, W or Space jump, mouse aims, click attacks, right click or Shift is the shield, F throws, Esc pauses.</p>
         <p><b>Pad</b> Sticks move and aim, A jump, X or RT attack, B or LT shield, Y throw, Start pause.</p>
         <p><b>Aim</b> Head and weak spots hurt most, body is normal, arms, legs and tails least. The same goes for you: a leg hit makes you limp.</p>

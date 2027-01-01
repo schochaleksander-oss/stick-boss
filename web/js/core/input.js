@@ -200,7 +200,7 @@ export class Input {
     const m = Devices.stick('move'), a = Devices.stick('aim'), al = Math.hypot(a.x, a.y)
     this.move = Math.abs(m.x) > TOUCH.dead ? Math.sign(m.x) : 0
     this.down = m.y > 0.65
-    this.jump = !!Devices.touch('jump') || m.y < -0.7
+    this.jump = !!Devices.touch('jump')
     this.block = !!Devices.touch('block')
     const tap = performance.now() - Devices.tap < 90
     this.attack = al > 0.45 || tap
